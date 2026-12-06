@@ -1,0 +1,108 @@
+import { useEffect, useState } from 'react'
+import { clsx, type ClassValue } from 'clsx'
+import { twMerge } from 'tailwind-merge'
+
+/** Merge conditional class names and resolve Tailwind conflicts (same helper as TMM). */
+export function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs))
+}
+
+export type Role = 'student' | 'mentor' | 'hod'
+export type User = { id: number; email: string; role: Role; full_name: string }
+export type ClassInfo = {
+  id: number; department: string; branch_section: string; year_of_study: number; semester: number
+  batch: string; academic_year: string; hall: string | null; effective_from: string
+}
+export type Period = { period_no: number; start_time: string; end_time: string }
+export type Slot = { day_of_week: number; period_no: number; subject: string }
+export type Timetable = { class_id: number; periods: Period[]; slots: Slot[] }
+export type Course = {
+  category: 'course' | 'others'; course_code: string | null; course_name: string
+  hours_per_week: number; staff_in_charge: string; supporting_staff: string | null
+}
+export type Student = { id: number; full_name: string; email: string }
+export type Status = 'present' | 'absent' | 'od'
+export type RecordView = { student_id: number; period_no: number; status: Status; marked_by: number; marked_at: string }
+
+export class ApiError extends Error {
+  status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
+const TOKEN_KEY = 'attendance.token'
+export const getToken = () => localStorage.getItem(TOKEN_KEY)
+export const setToken = (t: string | null) => (t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY))
+
+/** Calls the Rust API through the Vite proxy (/api/* -> 127.0.0.1:3000). */
+export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  const headers: Record<string, string> = {}
+  if (init.body !== undefined) headers['Content-Type'] = 'application/json'
+  const token = getToken()
+  if (token) headers.Authorization = `Bearer ${token}`
+  let res: Response
+  try {
+    res = await fetch(`/api${path}`, {
+      method: init.method ?? (init.body !== undefined ? 'POST' : 'GET'),
+      headers,
+      body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+    })
+  } catch {
+    throw new ApiError(0, 'We couldn’t reach the service. Please try again.')
+  }
+  const text = await res.text()
+  if (!res.ok) {
+    let message = text || res.statusText
+    try { message = JSON.parse(text).error ?? message } catch { /* plain text body */ }
+    throw new ApiError(res.status, message)
+  }
+  return (text ? JSON.parse(text) : undefined) as T
+}
+
+export const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback)
+
+/** "09:05:00" -> "09:05" */
+export const hhmm = (t: string) => t.slice(0, 5)
+
+/** ISO weekday used by the API: 1 = Monday ... 7 = Sunday. */
+export function isoDay(date: string) {
+  const d = new Date(`${date}T00:00:00`).getDay()
+  return d === 0 ? 7 : d
+}
+
+export const DAYS = [
+  { day: 1, label: 'Mon' }, { day: 2, label: 'Tue' }, { day: 3, label: 'Wed' },
+  { day: 4, label: 'Thu' }, { day: 5, label: 'Fri' }, { day: 6, label: 'Sat' },
+]
+
+export function todayIso() {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+/** Loads JSON from the API. Results are tagged with their path, so "loading" is derived, not set in the effect. */
+export function useLoad<T>(path: string | null) {
+  // Results are tagged with their path, so "loading" is derived instead of set inside the effect.
+  const [state, setState] = useState<{ path?: string; data?: T; error?: string }>({})
+  useEffect(() => {
+    if (!path) return
+    let live = true
+    api<T>(path)
+      .then(data => live && setState({ path, data }))
+      .catch(e => live && setState({ path, error: errorText(e, 'Could not load.') }))
+    return () => { live = false }
+  }, [path])
+  const current = state.path === path
+  return { data: current ? state.data : undefined, error: current ? state.error : undefined, loading: !current }
+}
+
+export type OdStatus = 'submitted' | 'mentor_approved' | 'approved' | 'rejected' | 'cancelled'
+export type OdApproval = { level: 'mentor' | 'hod'; approver_name: string; decision: 'approved' | 'rejected'; remarks: string | null; decided_at: string }
+export type OdRequest = {
+  id: number; request_code: string; student_id: number; student_name: string; student_email: string
+  event_title: string; event_type: string; venue: string; from_date: string; to_date: string
+  period_from: number; period_to: number; reason: string; proof_url: string; status: OdStatus
+  created_at: string; approvals: OdApproval[]
+}

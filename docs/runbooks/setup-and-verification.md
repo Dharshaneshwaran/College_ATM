@@ -89,3 +89,11 @@ Owner decisions used: email + password login; Mentor and HOD mark attendance for
 | Live API with 4 temporary `@test.invalid` accounts | login ok; wrong password / unknown email both 400 with the same message; mentor marked 2 students, HOD re-marked 1 as OD; student marking 403; Sunday, period 8, before w.e.f. date, student not in class: 400; status `late`: 422; logout then `/me`: 401 |
 | Password storage | stored as `$argon2id$...` |
 | Cleanup | test accounts and their records deleted; DB now has 0 users, 42 timetable slots |
+
+## 2026-12-06: forgot password, courses, web UI, OD
+- Forgot password: 6-digit code by Brevo email, valid 30 s, deleted on use, on expiry (5 s background sweep) and after 5 wrong tries. Verified live, including a real email to the owner. Brevo needs this machine's IP authorised.
+- Courses: 14 rows from the timetable image (migration 0006); hours total 42 = 42 timetable slots.
+- OD (migration 0007, apps/api/src/od.rs): student submits with a Google Drive proof link; mentor then HOD approve/reject; HOD approval marks the periods OD. Verified live: bad link 400, HOD before mentor 400, approval marked 6 periods (2 days x P1-P3), approved request cannot be cancelled.
+- Web (apps/web, Tailwind, styled after D:\TMM\TMM): pnpm dev:api then pnpm dev:web, open http://127.0.0.1:5173.
+- cargo test: 16 passed. Web build + oxlint: 0 warnings.
+- pnpm dev:api now runs --release (debug Argon2 made login slow).

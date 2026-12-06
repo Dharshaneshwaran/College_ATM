@@ -111,6 +111,32 @@ pub async fn timetable(
 }
 
 #[derive(Serialize, sqlx::FromRow)]
+pub struct Course {
+    category: String,
+    course_code: Option<String>,
+    course_name: String,
+    hours_per_week: i16,
+    staff_in_charge: String,
+    supporting_staff: Option<String>,
+}
+
+/// The course list printed under the timetable, in the printed order.
+pub async fn courses(
+    _user: AuthUser,
+    State(state): State<AppState>,
+    Path(class_id): Path<i64>,
+) -> Result<Json<Vec<Course>>, AppError> {
+    let rows = sqlx::query_as::<_, Course>(
+        "SELECT category, course_code, course_name, hours_per_week, staff_in_charge, supporting_staff
+         FROM courses WHERE class_id = $1 ORDER BY sort_order",
+    )
+    .bind(class_id)
+    .fetch_all(&state.pool)
+    .await?;
+    Ok(Json(rows))
+}
+
+#[derive(Serialize, sqlx::FromRow)]
 pub struct StudentInfo {
     id: i64,
     full_name: String,

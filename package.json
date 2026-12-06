@@ -2,7 +2,7 @@
   "name": "collageattdence",
   "private": true,
   "scripts": {
-    "dev:api": "cargo run -p attendance-api",
+    "dev:api": "cargo run --release -p attendance-api",
     "dev:web": "pnpm --filter web dev",
     "db:check": "cargo run -p attendance-api --example db_check",
     "db:migrate": "cargo run -p attendance-api --example migrate",

@@ -1,16 +1,23 @@
 pub mod attendance;
 pub mod auth;
 pub mod error;
+pub mod mail;
+pub mod od;
+pub mod reset;
 
 use axum::{
     Router,
     routing::{get, post},
 };
+use std::sync::Arc;
+
 use sqlx::PgPool;
 
 #[derive(Clone)]
 pub struct AppState {
     pub pool: PgPool,
+    /// Brevo email sender. None when BREVO_* is not configured (forgot password then fails with 500).
+    pub mailer: Option<Arc<mail::Mailer>>,
 }
 
 /// Builds the HTTP router. Kept separate from `main` so tests can call it
@@ -20,11 +27,18 @@ pub fn app(state: AppState) -> Router {
         .route("/health", get(health))
         .route("/auth/login", post(auth::login))
         .route("/auth/logout", post(auth::logout))
+        .route("/auth/forgot-password", post(reset::forgot_password))
+        .route("/auth/reset-password", post(reset::reset_password))
         .route("/me", get(auth::me))
         .route("/classes", get(attendance::list_classes))
         .route("/classes/{id}/timetable", get(attendance::timetable))
         .route("/classes/{id}/students", get(attendance::class_students))
+        .route("/classes/{id}/courses", get(attendance::courses))
         .route("/attendance", post(attendance::mark).get(attendance::day_records))
+        .route("/od", get(od::list).post(od::create))
+        .route("/od/{id}", get(od::get))
+        .route("/od/{id}/cancel", post(od::cancel))
+        .route("/od/{id}/decision", post(od::decide))
         .with_state(state)
 }
 
@@ -47,7 +61,7 @@ mod tests {
         let pool = PgPoolOptions::new()
             .connect_lazy("postgres://unused@localhost/unused")
             .unwrap();
-        app(AppState { pool })
+        app(AppState { pool, mailer: None })
     }
 
     async fn status(method: &str, path: &str) -> StatusCode {
@@ -74,6 +88,9 @@ mod tests {
             ("GET", "/me"),
             ("GET", "/classes"),
             ("GET", "/classes/1/timetable"),
+            ("GET", "/classes/1/courses"),
+            ("GET", "/od"),
+            ("GET", "/od/1"),
             ("GET", "/attendance?class_id=1&date=2026-09-21"),
             ("POST", "/auth/logout"),
         ] {
