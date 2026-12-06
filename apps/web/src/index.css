@@ -5,30 +5,39 @@
  * Changes from Figma, made to pass WCAG 2.2 AA text contrast (4.5:1):
  *   pill/tag text uses the 700 shade of its hue (Figma's 600 shades measured 2.86-3.95:1),
  *   text placed directly on the page background uses --label (#475569) instead of --muted-foreground.
- * Every role uses the blue hero (owner, 2026-12-06), replacing Figma's teal (Mentor) and purple (HOD). */
+ * Every role uses the blue hero (owner, 2026-12-06), replacing Figma's teal (Mentor) and purple (HOD).
+ *
+ * 2026-12-06 (later): the owner asked for the look of the Apnaschool TEACHER FLOW (Figma
+ * P4IDJmhwxUZ51nP4NYpLx0, node 2:4278) on every phone screen. Values below marked "teacher" come
+ * from its dashboard (2:4315): white page, header gradient #0a66c2 -> #8dd1ff under a white sheet
+ * with 30 px top corners, cards r14 with 0 0 20 rgba(0,0,0,.07), stat cards #e1f3ff -> #fff r12,
+ * quick-action circles #f5fbff -> #cfecff with a 1.1 px #0357ee ring, bottom nav active #0a66c2
+ * and inactive #a4acb9 (raised to #6b7280 for 4.5:1 text contrast). */
 @import '@fontsource-variable/inter';
 @import '@fontsource-variable/manrope';
+@import '@fontsource-variable/plus-jakarta-sans';
 @import 'tailwindcss';
 
 :root {
   /* Surfaces */
-  --background: #f1f5f9;
+  --background: #ffffff;        /* teacher: white page */
   --card: #ffffff;
   --foreground: #0f172a;
   --label: #475569;            /* 7.58:1 on white */
   --muted-foreground: #64748b; /* 4.76:1 on white; use only on cards */
   --border: #e2e8f0;
-  --muted: #f1f5f9;
+  --muted: #f5f9f9;
 
   /* Brand */
-  --primary: #2563eb;          /* white text on it: 5.17:1 */
-  --primary-hover: #1d4ed8;
-  --primary-soft: #dbeafe;
+  --primary: #0a66c2;          /* teacher; white text on it: 5.66:1 */
+  --primary-hover: #0959a9;
+  --primary-soft: #e8faff;      /* teacher */
   --primary-tint: #eff6ff;
-  --primary-ink: #1d4ed8;      /* on primary-soft: 5.49:1 */
-  --hero-from: #1e3a8a;
-  --hero-to: #2563eb;
-  --ring: #2563eb;
+  --primary-ink: #0369a1;      /* teacher; on primary-soft: 5.68:1 */
+  --hero-from: #0a66c2;        /* teacher header gradient */
+  --hero-to: #8dd1ff;
+  --ring: #0a66c2;
+  --nav-inactive: #6b7280;
 
   /* Status (text on soft background, all >= 4.5:1) */
   --success: #047857;  --success-soft: #d1fae5;
@@ -41,6 +50,7 @@
 @theme inline {
   --font-sans: 'Inter Variable', Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   /* Apnaschool onboarding screens (mobile sign in / forgot password) */
+  --font-jakarta: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
   --font-manrope: 'Manrope Variable', Manrope, ui-sans-serif, system-ui, sans-serif;
 
   --color-background: var(--background);
@@ -62,6 +72,7 @@
   --color-primary-tint: var(--primary-tint);
   --color-primary-ink: var(--primary-ink);
   --color-ring: var(--ring);
+  --color-nav-inactive: var(--nav-inactive);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);
@@ -81,13 +92,13 @@
   --radius-input: 14px;   /* Input Field box */
   --radius-button: 16px;  /* Button/* */
   --radius-stat: 18px;    /* Stat Card */
-  --radius-card: 20px;    /* Person / Request cards */
+  --radius-card: 14px;    /* teacher cards */
   --radius-screen: 32px;  /* hero bottom corners */
 
   /* Elevation from Figma effects */
-  --shadow-card: 0 4px 16px rgba(15, 23, 41, 0.08);
+  --shadow-card: 0 0 20px rgba(0, 0, 0, 0.07);   /* teacher */
   --shadow-bar: 0 -4px 16px rgba(15, 23, 41, 0.08);
-  --shadow-primary: 0 6px 16px rgba(38, 99, 235, 0.32);
+  --shadow-primary: 0 4px 10px rgba(10, 102, 194, 0.25);
 
   /* Type scale from Figma text styles (size / line-height) */
   --text-caption: 11px;  --text-caption--line-height: 13px;
@@ -120,8 +131,24 @@
 }
 
 @utility hero {
-  background-image: linear-gradient(135deg, var(--hero-from), var(--hero-to));
+  background-image: linear-gradient(180deg, var(--hero-from), var(--hero-to));
   color: #ffffff;
+}
+
+/* Horizontal rows of quick actions scroll without a visible scrollbar. */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
+/* Teacher stat cards and quick-action circles. */
+@utility stat-tint {
+  background-image: linear-gradient(180deg, #e1f3ff, #ffffff);
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.06);
+}
+@utility action-circle {
+  background-image: linear-gradient(180deg, #f5fbff, rgba(207, 236, 255, 0.65));
+  box-shadow: inset 0 0 0 1.1px #0357ee;
 }
 
 /* Respect the iPhone home-indicator area for the fixed bottom bars. */

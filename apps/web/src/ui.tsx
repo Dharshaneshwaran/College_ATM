@@ -2,7 +2,7 @@
 // (Input Field, Button/Primary|Outline|Danger, Detail Row, Status Pill, Person Card,
 // Request Card, Stat Card, Bottom Nav) and is used by both the desktop and the mobile layout.
 import { cva, type VariantProps } from 'class-variance-authority'
-import { CalendarDays, ChevronRight } from 'lucide-react'
+import { ArrowUpRight, CalendarDays, ChevronRight } from 'lucide-react'
 import type { ComponentProps, ReactNode } from 'react'
 import { cn, type OdStatus, type Role } from './lib'
 
@@ -192,12 +192,48 @@ export function RequestCard({ title, meta, status, dates, actionLabel = 'View', 
   )
 }
 
-/* ---------- Stat Card (on the blue hero) ---------- */
-export function StatCard({ value, label }: { value: ReactNode; label: string }) {
+/* ---------- Stat Card (teacher dashboard "Today's Attendance": #e1f3ff -> #fff, r12) ---------- */
+export function StatCard({ value, label, sub, onClick }: { value: ReactNode; label: string; sub?: string; onClick?: () => void }) {
+  const body = (
+    <>
+      <span className="flex items-start justify-between gap-2">
+        <span className="min-w-0">
+          <span className="block truncate text-[16px] leading-5 text-black">{label}</span>
+          {sub && <span className="mt-1 block truncate text-[12px] leading-4 text-[#666666]">{sub}</span>}
+        </span>
+        {onClick && <ArrowUpRight className="size-3.5 shrink-0 text-[#333333]" />}
+      </span>
+      <span className="mt-6 block text-[24px] leading-[29px] font-medium text-[#333333] tabular-nums">{value}</span>
+    </>
+  )
+  const cls = 'stat-tint block min-w-0 flex-1 rounded-[12px] p-3 text-left'
+  return onClick ? <button type="button" onClick={onClick} className={cn(cls, 'cursor-pointer')}>{body}</button> : <div className={cls}>{body}</div>
+}
+
+/** Teacher quick action: 70 px circle (#f5fbff -> #cfecff, #0357ee ring), icon, 10.9/500 #666 label. */
+export function QuickAction({ label, icon, onClick }: { label: string; icon: ReactNode; onClick: () => void }) {
   return (
-    <div className="min-w-0 flex-1 rounded-stat border border-white/40 bg-white/16 p-3.5">
-      <p className="text-stat font-extrabold tabular-nums">{value}</p>
-      <p className="mt-0.5 truncate text-small font-medium text-white/90">{label}</p>
+    <button type="button" onClick={onClick} className="flex w-[73px] shrink-0 cursor-pointer flex-col items-center gap-2">
+      <span className="action-circle grid h-[70px] w-[73px] place-items-center rounded-full text-black [&_svg]:size-8">{icon}</span>
+      <span className="text-[11px] leading-[13px] font-medium text-[#666666]">{label}</span>
+    </button>
+  )
+}
+
+/** Teacher list row ("Casual Leave: 5/12  [View]"): title, sub line, outline button, bottom line. */
+export function ListRow({ title, sub, action, onClick, right }: { title: ReactNode; sub?: ReactNode; action?: string; onClick?: () => void; right?: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3 border-b border-[#dadada] pb-3">
+      <div className="min-w-0">
+        <p className="truncate text-[16px] leading-5 font-medium text-black">{title}</p>
+        {sub && <p className="mt-1 truncate text-[12px] leading-4 text-[#666666]">{sub}</p>}
+      </div>
+      {right}
+      {action && onClick && (
+        <button type="button" onClick={onClick} className="h-[26px] shrink-0 cursor-pointer rounded-[8px] border border-[#090909] px-6 text-[12px] font-medium text-black hover:bg-[#f5f9f9]">
+          {action}
+        </button>
+      )}
     </div>
   )
 }
