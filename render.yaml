@@ -10,8 +10,10 @@ services:
     # AWS ap-southeast-1 (Singapore) since 2026-12-06, so the API goes to Singapore.
     region: singapore
     # Render uses the latest stable Rust toolchain by default (render.com/docs/rust-toolchain).
-    buildCommand: cargo build --release -p attendance-api
-    startCommand: ./target/release/attendance-api
+    # Copy the binary next to the start command, whatever the Root Directory is (Cargo always builds
+    # into the workspace root's target/).
+    buildCommand: cargo build --release -p attendance-api && cp "$(dirname "$(cargo locate-project --workspace --message-format plain)")/target/release/attendance-api" ./attendance-api
+    startCommand: ./attendance-api
     healthCheckPath: /health
     # Only rebuild when API code changes (each Rust build uses build minutes).
     buildFilter:
