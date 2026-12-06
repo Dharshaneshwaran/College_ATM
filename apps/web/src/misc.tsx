@@ -1,5 +1,5 @@
 // Timetable, Courses and Profile, built from the Figma components (no Figma screens exist for them).
-import { BookOpen, CalendarDays, ChevronRight, KeyRound, LogOut } from 'lucide-react'
+import { BookOpen, CalendarDays, ChevronRight, KeyRound, LogOut, Mail } from 'lucide-react'
 import { Fragment, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { DAYS, cn, hhmm, isoDay, todayIso, useLoad, roleLabel, type Course, type Timetable } from './lib'
@@ -161,7 +161,31 @@ export function ProfilePage() {
           </Link>
         ))}
       </Card>
+      <SupportCard email={user.email} role={roleLabel(user.role)} />
       <Button variant="danger" size="lg" onClick={logout}><LogOut />Sign out</Button>
     </Screen>
+  )
+}
+
+/** Support and bug reports (owner, 2026-12-06). Opens the phone's email app with the address,
+ *  a subject and the account filled in, so the support team knows who is writing. */
+const SUPPORT_EMAIL = 'supportrepo@ruroxz.in'
+
+function SupportCard({ email, role }: { email: string; role: string }) {
+  const subject = 'Support / bug report - OD & Attendance'
+  const body = `Account: ${email} (${role})\n\nWhat happened:\n\nSteps to reproduce:\n\n`
+  const href = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+  return (
+    <SectionCard title="Help & support">
+      <p className="px-1 text-[14px] leading-5 text-[#666666]">For help, or to report a bug, email the support team.</p>
+      <a href={href} className="mt-3 flex h-14 items-center gap-3 rounded-[12px] bg-[#f2faff] px-4 hover:bg-[#e8f4ff]">
+        <Mail className="size-5 shrink-0 text-primary" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-[16px] leading-5 font-medium text-black">Email support</span>
+          <span className="block truncate text-[13px] text-[#0369a1]">{SUPPORT_EMAIL}</span>
+        </span>
+        <ChevronRight className="size-4 text-label" />
+      </a>
+    </SectionCard>
   )
 }
