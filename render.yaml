@@ -29,6 +29,12 @@ services:
         value: ruroxz.services@ruroxz.in
       - key: BREVO_SENDER_NAME
         value: Ruroxz Services
+      # Public address of the web app, used for the buttons in emails (e.g. https://<web>.onrender.com).
+      - key: APP_URL
+        sync: false
+      # Public https address of the logo shown in emails. Empty = the badge shows "Ruroxz Services".
+      - key: EMAIL_LOGO_URL
+        sync: false
       # Web app address(es) allowed to call the API from the browser, e.g. https://<web>.onrender.com
       - key: CORS_ORIGINS
         sync: false

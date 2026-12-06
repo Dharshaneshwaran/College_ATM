@@ -384,7 +384,8 @@ async fn send_approval_mail(state: &AppState, r: &OdView, marked: u64) -> bool {
         format!("{} to {}", long_date(r.from_date), long_date(r.to_date))
     };
     let by = |level: &str| r.approvals.iter().find(|a| a.level == level && a.decision == "approved");
-    let mail = crate::templates::od_approved(&crate::templates::OdApproved {
+    let mail = crate::templates::od_approved(&crate::templates::Brand::from_env(), &crate::templates::OdApproved {
+        request_id: r.id,
         student_name: &r.student_name,
         request_code: &r.request_code,
         subject: &r.event_title,

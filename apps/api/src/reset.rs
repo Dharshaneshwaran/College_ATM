@@ -120,7 +120,7 @@ pub async fn forgot_password(
     }
 
     let code = issue_code(&state.pool, user_id).await?;
-    let mail = crate::templates::reset_code(&name, &code, OTP_TTL_SECONDS);
+    let mail = crate::templates::reset_code(&crate::templates::Brand::from_env(), &name, &code, OTP_TTL_SECONDS);
     if let Err(e) = mailer.send(&email, &mail.subject, &mail.html, &mail.text).await {
         // Remove the unsent code so the user can ask again straight away.
         sqlx::query("DELETE FROM password_reset_otps WHERE user_id = $1")
