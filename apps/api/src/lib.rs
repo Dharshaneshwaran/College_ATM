@@ -5,6 +5,7 @@ pub mod mail;
 pub mod od;
 pub mod reset;
 pub mod security;
+pub mod templates;
 
 use axum::{
     Router,

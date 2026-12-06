@@ -364,27 +364,39 @@ pub async fn decide(
     let request = load(&state.pool, id).await?.ok_or_else(|| AppError::Internal("od vanished".into()))?;
     // Owner, 2026-12-06: once approved, send a mail. Sent to the student after the HOD's final
     // approval. A failed email is logged and reported, but does not undo the approval.
-    let mail_sent = if next == "approved" { send_approval_mail(&state, &request).await } else { false };
+    let mail_sent = if next == "approved" { send_approval_mail(&state, &request, marked).await } else { false };
     Ok(Json(DecisionResponse { request, periods_marked_od: marked, mail_sent }))
 }
 
-async fn send_approval_mail(state: &AppState, r: &OdView) -> bool {
+/// "2026-09-24" -> "24 Sep 2026"
+fn long_date(d: NaiveDate) -> String {
+    d.format("%-d %b %Y").to_string()
+}
+
+async fn send_approval_mail(state: &AppState, r: &OdView, marked: u64) -> bool {
     let Some(mailer) = state.mailer.as_ref() else {
         eprintln!("approval mail not sent: BREVO_* not configured");
         return false;
     };
-    let dates = if r.from_date == r.to_date { r.from_date.to_string() } else { format!("{} to {}", r.from_date, r.to_date) };
-    let subject = format!("OD approved: {} ({})", r.event_title, r.request_code);
-    let text = format!(
-        "Hello {name},\n\nYour OD request {code} for \"{event}\" on {dates} (periods {pf} to {pt}) has been approved by the HOD.\nThese periods are marked OD in your attendance.\n",
-        name = r.student_name, code = r.request_code, event = r.event_title, pf = r.period_from, pt = r.period_to
-    );
-    let e = crate::reset::html_escape;
-    let html = format!(
-        "<p>Hello {name},</p><p>Your OD request <strong>{code}</strong> for <strong>{event}</strong> on {dates} (periods {pf} to {pt}) has been <strong>approved by the HOD</strong>.</p><p>These periods are marked OD in your attendance.</p>",
-        name = e(&r.student_name), code = e(&r.request_code), event = e(&r.event_title), pf = r.period_from, pt = r.period_to
-    );
-    match mailer.send(&r.student_email, &subject, &html, &text).await {
+    let dates = if r.from_date == r.to_date {
+        long_date(r.from_date)
+    } else {
+        format!("{} to {}", long_date(r.from_date), long_date(r.to_date))
+    };
+    let by = |level: &str| r.approvals.iter().find(|a| a.level == level && a.decision == "approved");
+    let mail = crate::templates::od_approved(&crate::templates::OdApproved {
+        student_name: &r.student_name,
+        request_code: &r.request_code,
+        subject: &r.event_title,
+        venue: &r.venue,
+        dates,
+        periods: format!("Period {} to {} (each day)", r.period_from, r.period_to),
+        mentor: by("mentor").map(|a| a.approver_name.as_str()),
+        hod: by("hod").map(|a| a.approver_name.as_str()),
+        hod_remarks: by("hod").and_then(|a| a.remarks.as_deref()),
+        periods_marked: marked,
+    });
+    match mailer.send(&r.student_email, &mail.subject, &mail.html, &mail.text).await {
         Ok(_) => true,
         Err(err) => {
             eprintln!("approval mail to student {} failed: {err}", r.student_id);
@@ -392,6 +404,7 @@ async fn send_approval_mail(state: &AppState, r: &OdView) -> bool {
         }
     }
 }
+
 
 #[cfg(test)]
 mod tests {

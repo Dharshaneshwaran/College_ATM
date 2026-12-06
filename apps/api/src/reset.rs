@@ -120,15 +120,8 @@ pub async fn forgot_password(
     }
 
     let code = issue_code(&state.pool, user_id).await?;
-    let subject = "Your password reset code";
-    let text = format!(
-        "Hello {name},\n\nYour password reset code is {code}. It is valid for {OTP_TTL_SECONDS} seconds.\n\nIf you did not ask for this, ignore this email."
-    );
-    let html = format!(
-        "<p>Hello {name},</p><p>Your password reset code is <strong style=\"font-size:20px;letter-spacing:4px\">{code}</strong>.</p><p>It is valid for {OTP_TTL_SECONDS} seconds.</p><p>If you did not ask for this, ignore this email.</p>",
-        name = html_escape(&name)
-    );
-    if let Err(e) = mailer.send(&email, subject, &html, &text).await {
+    let mail = crate::templates::reset_code(&name, &code, OTP_TTL_SECONDS);
+    if let Err(e) = mailer.send(&email, &mail.subject, &mail.html, &mail.text).await {
         // Remove the unsent code so the user can ask again straight away.
         sqlx::query("DELETE FROM password_reset_otps WHERE user_id = $1")
             .bind(user_id)
@@ -139,9 +132,6 @@ pub async fn forgot_password(
     Ok(reply())
 }
 
-pub(crate) fn html_escape(s: &str) -> String {
-    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
-}
 
 #[derive(Deserialize)]
 pub struct ResetRequest {
@@ -245,8 +235,4 @@ mod tests {
         assert_eq!(code_hash(1, "123456"), code_hash(1, "123456"));
     }
 
-    #[test]
-    fn html_is_escaped() {
-        assert_eq!(html_escape("<b>&\""), "&lt;b&gt;&amp;&quot;");
-    }
 }
