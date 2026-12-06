@@ -28,6 +28,7 @@ Geofence-based attendance is a **later phase**.
 | [runbooks/setup-and-verification.md](runbooks/setup-and-verification.md) | Versions installed, commands, verification results |
 | [plans/roadmap.md](plans/roadmap.md) | Phase order and what each phase delivers |
 | [open-questions.md](open-questions.md) | Everything still unanswered |
+| [security.md](security.md) | Security tests, results, fixes, open risks |
 
 ## Reference
 Structure follows the TMM project docs at `D:\TMM\TMM\docs` (decisions, architecture, plans, runbooks). That project uses Bazel. **This project does not** (see the stack decision).
