@@ -37,7 +37,7 @@ function MyAttendance() {
     <Screen
       hero={
         <Hero title="My attendance" subtitle="Periods marked by your mentor or HOD">
-          <div className="mt-5 flex gap-2.5">
+          <div className="mt-4 flex gap-3">
             <StatCard value={marks.data ? m.present : '–'} label="Present" />
             <StatCard value={marks.data ? m.od : '–'} label="On duty" />
             <StatCard value={marks.data ? m.absent : '–'} label="Absent" />

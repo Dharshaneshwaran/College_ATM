@@ -35,8 +35,8 @@ export function TimetablePage() {
                       <p className="mx-2 my-1 rounded-tag bg-muted py-1 text-center text-caption font-bold text-label">Break {hhmm(periods[i - 1].end_time)}–{hhmm(p.start_time)}</p>
                     )}
                     <div className="flex items-center gap-3 rounded-input px-2 py-2.5">
-                      <span className="grid size-10 shrink-0 place-items-center rounded-input bg-primary-tint text-body font-extrabold text-primary">{p.period_no}</span>
-                      <span className="min-w-0 flex-1 text-title font-bold">{byCell.get(`${day}:${p.period_no}`) ?? '–'}</span>
+                      <span className="grid size-10 shrink-0 place-items-center rounded-full action-circle text-[14px] font-semibold text-black">{p.period_no}</span>
+                      <span className="min-w-0 flex-1 text-[16px] leading-5 font-medium text-black">{byCell.get(`${day}:${p.period_no}`) ?? '–'}</span>
                       <span className="text-small font-semibold tabular-nums text-muted-foreground">{hhmm(p.start_time)}–{hhmm(p.end_time)}</span>
                     </div>
                   </li>
@@ -52,7 +52,7 @@ export function TimetablePage() {
                   <th scope="col" className="px-4 py-3 font-bold">Period</th>
                   {DAYS.map(d => (
                     <th key={d.day} scope="col" className="px-4 py-3 font-bold">
-                      {d.label}{d.day === todayDay && <span className="ml-1.5 rounded-tag bg-primary px-1.5 py-0.5 text-[10px] text-white">Today</span>}
+                      {d.label}{d.day === todayDay && <span className="ml-1.5 rounded-[4px] bg-[#0a66c2] px-1.5 py-0.5 text-[10px] text-white">Today</span>}
                     </th>
                   ))}
                 </tr>
@@ -99,7 +99,7 @@ export function CoursesPage() {
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 {c.course_code && <p className="text-caption font-bold tracking-wide text-primary-ink">{c.course_code}</p>}
-                <p className="text-title font-bold">{c.course_name}</p>
+                <p className="text-[16px] leading-5 font-medium text-black">{c.course_name}</p>
               </div>
               <span className="shrink-0 rounded-full bg-primary-soft px-2.5 py-1 text-caption font-bold text-primary-ink">{c.hours_per_week} hrs</span>
             </div>
@@ -118,7 +118,7 @@ export function CoursesPage() {
         <>
           {group('Courses', list.filter(c => c.category === 'course'))}
           {group('Others', list.filter(c => c.category === 'others'))}
-          <Card className="flex items-center justify-between p-4 text-title font-bold"><span>Total hours per week</span><span className="tabular-nums">{total}</span></Card>
+          <Card className="flex items-center justify-between p-4 text-[16px] leading-5 font-medium text-black"><span>Total hours per week</span><span className="tabular-nums">{total}</span></Card>
         </>
       )}
     </Screen>
@@ -131,11 +131,11 @@ export function ProfilePage() {
     <Screen
       hero={
         <Hero>
-          <div className="mt-6 flex items-center gap-4 lg:mt-0">
-            <span className="rounded-full bg-white p-1"><Avatar name={user.full_name} role={user.role} size={60} /></span>
+          <div className="mt-2 flex items-center gap-4">
+            <Avatar name={user.full_name} role={user.role} size={60} />
             <div className="min-w-0">
-              <p className="truncate text-h2 font-extrabold">{user.full_name}</p>
-              <p className="truncate text-body font-medium text-white/90">{user.email}</p>
+              <p className="truncate text-[18px] leading-[22px] font-medium text-black">{user.full_name}</p>
+              <p className="truncate text-[14px] text-[#666666]">{user.email}</p>
             </div>
           </div>
         </Hero>
@@ -156,7 +156,7 @@ export function ProfilePage() {
           { to: '/app/courses', label: 'Courses', icon: <BookOpen className="size-5" /> },
           { to: '/forgot-password', label: 'Change password', icon: <KeyRound className="size-5" /> },
         ].map(i => (
-          <Link key={i.to} to={i.to} className="flex h-14 items-center gap-3 px-4 text-title font-bold hover:bg-muted first:rounded-t-card last:rounded-b-card">
+          <Link key={i.to} to={i.to} className="flex h-14 items-center gap-3 px-4 text-[16px] leading-5 font-medium text-black hover:bg-muted first:rounded-t-[16px] last:rounded-b-[16px]">
             <span className="text-primary">{i.icon}</span><span className="flex-1">{i.label}</span><ChevronRight className="size-4 text-label" />
           </Link>
         ))}

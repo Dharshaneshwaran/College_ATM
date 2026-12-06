@@ -100,7 +100,9 @@ export function NewOdPage() {
     }
   }
 
-  const options = periods.map(p => <option key={p.period_no} value={p.period_no}>Period {p.period_no} · {hhmm(p.start_time)}–{hhmm(p.end_time)}</option>)
+  const options = periods.length === 0
+    ? [<option key={0} value={1}>{tt.error ? 'Timetable could not be loaded' : 'Loading…'}</option>]
+    : periods.map(p => <option key={p.period_no} value={p.period_no}>Period {p.period_no} · {hhmm(p.start_time)}–{hhmm(p.end_time)}</option>)
 
   return (
     <Screen
@@ -130,16 +132,16 @@ export function NewOdPage() {
             <Field label="From period" htmlFor={`${id}-fp`}><Select id={`${id}-fp`} value={f.period_from} onChange={set('period_from')}>{options}</Select></Field>
             <Field label="To period" htmlFor={`${id}-tp`}><Select id={`${id}-tp`} value={periodTo} onChange={set('period_to')}>{options}</Select></Field>
           </div>
-          <p className="mt-3 text-small font-medium text-muted-foreground">The same periods apply to every day in the range. Period 1 to {last} is the full day.</p>
+          <p className="mt-3 text-small font-medium text-muted-foreground">The same periods apply to every day in the range.{periods.length > 0 && ` Period 1 to ${last} is the full day.`}</p>
         </SectionCard>
 
         <SectionCard title="Reason & proof">
           <div className="grid gap-4">
             <Field label="Reason for OD" htmlFor={`${id}-r`}><Textarea id={`${id}-r`} value={f.reason} onChange={set('reason')} placeholder="Why you need On-Duty" /></Field>
-            <div className="rounded-card border-2 border-dashed border-primary/50 bg-primary-tint p-4">
-              <label htmlFor={`${id}-p`} className="flex items-center gap-2 text-title font-bold text-primary-ink"><Link2 className="size-[18px]" />Google Drive link to invitation / proof</label>
-              <Input id={`${id}-p`} type="url" inputMode="url" className="mt-3" value={f.proof_url} onChange={set('proof_url')} placeholder="https://drive.google.com/file/d/…" />
-              <p className="mt-2 text-small font-medium text-label">Upload the file to Google Drive, set sharing to “Anyone with the link”, then paste the link here.</p>
+            <div className="grid gap-2">
+              <label htmlFor={`${id}-p`} className="flex items-center gap-1.5 text-[14px] leading-5 text-[#777777]"><Link2 className="size-4" />Proof (Google Drive link)</label>
+              <Input id={`${id}-p`} type="url" inputMode="url" className="h-[50px]" value={f.proof_url} onChange={set('proof_url')} placeholder="https://drive.google.com/file/d/…" />
+              <p className="text-[12px] text-[#666666]">Upload the file to Google Drive, set sharing to “Anyone with the link”, then paste the link here.</p>
             </div>
           </div>
         </SectionCard>
@@ -221,9 +223,9 @@ function RequestStatus({ od, onChanged }: { od: OdRequest; onChanged: () => void
     <Screen
       hero={
         <Hero back="/app/od" title="Request status" subtitle={od.request_code}>
-          <p className="mt-5 text-small font-bold">Step {step} of 4 · {text}</p>
-          <div className="mt-2 h-2 rounded-full bg-white/25" role="progressbar" aria-valuemin={0} aria-valuemax={4} aria-valuenow={step}>
-            <div className="h-2 rounded-full bg-white" style={{ width: `${(step / 4) * 100}%` }} />
+          <p className="mt-5 text-[14px] font-medium text-black">Step {step} of 4 · {text}</p>
+          <div className="mt-2 h-2 rounded-full bg-[#e8faff]" role="progressbar" aria-valuemin={0} aria-valuemax={4} aria-valuenow={step}>
+            <div className="h-2 rounded-full bg-[#0a66c2]" style={{ width: `${(step / 4) * 100}%` }} />
           </div>
         </Hero>
       }
@@ -249,7 +251,7 @@ function EventCard({ od }: { od: OdRequest }) {
   return (
     <Card className="p-4">
       <div className="flex items-start justify-between gap-2">
-        <p className="min-w-0 text-title font-bold">{od.event_title}</p>
+        <p className="min-w-0 text-[16px] leading-5 font-medium text-black">{od.event_title}</p>
         <StatusPill status={od.status} />
       </div>
       <p className="mt-3 text-small font-medium text-muted-foreground">{[od.event_type, od.venue].filter(Boolean).join(' · ')}</p>
@@ -299,7 +301,7 @@ function Timeline({ od }: { od: OdRequest }) {
               {s.state === 'done' ? <Check className="size-4" strokeWidth={3} /> : s.state === 'rejected' ? <X className="size-4" strokeWidth={3} /> : i + 1}
             </span>
             <div className="min-w-0 pt-1">
-              <p className={cn('text-title font-bold', s.state === 'todo' && 'text-label')}>{s.label}</p>
+              <p className={cn('text-[16px] leading-5 font-medium text-black', s.state === 'todo' && 'text-label')}>{s.label}</p>
               <p className="mt-0.5 text-small font-medium text-muted-foreground">{s.detail}</p>
               {s.remarks && <p className="mt-2 rounded-input bg-primary-soft px-3 py-2 text-small font-semibold text-primary-ink">“{s.remarks}”</p>}
             </div>
@@ -374,9 +376,9 @@ function ReviewRequest({ od, onChanged }: { od: OdRequest; onChanged: () => void
           <Card className="flex items-center gap-3 p-3.5">
             <Avatar name={mentor.approver_name} role="mentor" />
             <div className="min-w-0">
-              <p className="text-title font-bold">{mentor.approver_name}</p>
+              <p className="text-[16px] leading-5 font-medium text-black">{mentor.approver_name}</p>
               <p className="text-small font-medium text-muted-foreground">Mentor · {fmtWhen(mentor.decided_at)}</p>
-              {mentor.remarks && <p className="mt-1 text-small font-semibold text-mentor">“{mentor.remarks}”</p>}
+              {mentor.remarks && <p className="mt-1 text-small font-semibold text-[#0369a1]">“{mentor.remarks}”</p>}
             </div>
           </Card>
         </>
