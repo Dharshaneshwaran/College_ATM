@@ -22,6 +22,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let addr = "127.0.0.1:3000";
     let listener = tokio::net::TcpListener::bind(addr).await?;
     println!("attendance-api listening on http://{addr}");
-    axum::serve(listener, app(AppState { pool, mailer, sessions: Default::default() })).await?;
+    axum::serve(listener, app(AppState { pool, mailer, sessions: Default::default(), limits: Default::default() })
+        .into_make_service_with_connect_info::<std::net::SocketAddr>())
+    .await?;
     Ok(())
 }

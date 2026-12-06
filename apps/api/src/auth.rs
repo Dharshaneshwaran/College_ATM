@@ -17,7 +17,19 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::{AppState, error::AppError};
+use crate::{
+    AppState,
+    error::AppError,
+    security::{ClientIp, LOGIN_PER_EMAIL, LOGIN_PER_IP, MAX_PASSWORD_LEN},
+};
+
+/// A real Argon2id hash of a random value, used for unknown emails so a failed login always
+/// costs one Argon2 check (no timing difference between known and unknown emails).
+static DUMMY_HASH: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+    let mut b = [0u8; 16];
+    rand::fill(&mut b[..]);
+    hash_password(&format!("{b:?}")).unwrap_or_default()
+});
 
 /// How long a login lasts. Not specified by the owner; change here if needed.
 pub const SESSION_DAYS: i32 = 7;
@@ -181,10 +193,20 @@ pub struct LoginResponse {
 
 pub async fn login(
     State(state): State<AppState>,
+    ClientIp(ip): ClientIp,
     Json(req): Json<LoginRequest>,
 ) -> Result<Json<LoginResponse>, AppError> {
     // Same message for unknown email and wrong password, so emails cannot be probed.
     let invalid = || AppError::BadRequest("invalid email or password".to_string());
+    if req.password.len() > MAX_PASSWORD_LEN || req.email.len() > 254 {
+        return Err(invalid());
+    }
+    // Brute-force limits (security test 2026-12-06: 25 wrong passwords in a row were all accepted).
+    // Every attempt for an email counts, taken before the password check, so parallel guesses
+    // cannot slip past the limit.
+    let email_key = format!("login:{}", req.email.trim().to_lowercase());
+    state.limits.check_and_hit(&format!("login-ip:{ip}"), &LOGIN_PER_IP)?;
+    state.limits.check_and_hit(&email_key, &LOGIN_PER_EMAIL)?;
 
     let row: Option<(i64, String, String, String, String)> = sqlx::query_as(
         "SELECT id, email, password_hash, role, full_name FROM users WHERE lower(email) = lower($1)",
@@ -192,15 +214,21 @@ pub async fn login(
     .bind(req.email.trim())
     .fetch_optional(&state.pool)
     .await?;
-    let (id, email, stored_hash, role, full_name) = row.ok_or_else(invalid)?;
 
+    // Unknown emails are checked against a dummy hash too, so both take the same time and the
+    // response time does not reveal which emails have accounts (test: 1375 ms vs 770 ms).
+    let (found, stored_hash) = match &row {
+        Some(r) => (true, r.2.clone()),
+        None => (false, DUMMY_HASH.clone()),
+    };
     let password = req.password;
     let ok = tokio::task::spawn_blocking(move || verify_password(&password, &stored_hash))
         .await
         .map_err(|e| AppError::Internal(e.to_string()))?;
-    if !ok {
+    if !(ok && found) {
         return Err(invalid());
     }
+    let (id, email, _, role, full_name) = row.ok_or_else(invalid)?;
 
     let token = new_token();
     sqlx::query(
@@ -224,10 +252,15 @@ pub async fn logout(State(state): State<AppState>, headers: HeaderMap) -> Result
     let token = bearer_token(&headers).ok_or(AppError::Unauthorized)?;
     let hash = token_hash(token);
     state.sessions.remove(&hash);
-    sqlx::query("DELETE FROM sessions WHERE token_hash = $1")
+    let deleted = sqlx::query("DELETE FROM sessions WHERE token_hash = $1")
         .bind(hash)
         .execute(&state.pool)
-        .await?;
+        .await?
+        .rows_affected();
+    // A token that is not a live session gets 401, like every other route (security test).
+    if deleted == 0 {
+        return Err(AppError::Unauthorized);
+    }
     Ok(())
 }
 

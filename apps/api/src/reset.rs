@@ -12,6 +12,7 @@ use crate::{
     AppState,
     auth::hash_password,
     error::AppError,
+    security::{ClientIp, FORGOT_PER_IP, MAX_PASSWORD_LEN, RESET_PER_EMAIL, RESET_PER_IP},
 };
 
 /// Owner's rule: the code lives for 30 seconds.
@@ -85,9 +86,15 @@ pub struct Message {
 
 pub async fn forgot_password(
     State(state): State<AppState>,
+    ClientIp(ip): ClientIp,
     Json(req): Json<ForgotRequest>,
 ) -> Result<Json<Message>, AppError> {
     let reply = || Json(Message { message: FORGOT_REPLY.to_string() });
+    // Each request can send an email: limit per client (security test: 12 in a row all sent).
+    state.limits.check_and_hit(&format!("forgot-ip:{ip}"), &FORGOT_PER_IP)?;
+    if req.email.len() > 254 {
+        return Ok(reply());
+    }
     let mailer = state
         .mailer
         .clone()
@@ -145,8 +152,15 @@ pub struct ResetRequest {
 
 pub async fn reset_password(
     State(state): State<AppState>,
+    ClientIp(ip): ClientIp,
     Json(req): Json<ResetRequest>,
 ) -> Result<Json<Message>, AppError> {
+    // Code guessing: limit per client and per email (security test: 12 guesses all accepted).
+    state.limits.check_and_hit(&format!("reset-ip:{ip}"), &RESET_PER_IP)?;
+    state.limits.check_and_hit(&format!("reset:{}", req.email.trim().to_lowercase()), &RESET_PER_EMAIL)?;
+    if req.new_password.len() > MAX_PASSWORD_LEN {
+        return Err(AppError::BadRequest(format!("password must be at most {MAX_PASSWORD_LEN} characters")));
+    }
     if req.new_password.chars().count() < MIN_PASSWORD_LEN {
         return Err(AppError::BadRequest(format!(
             "password must be at least {MIN_PASSWORD_LEN} characters"

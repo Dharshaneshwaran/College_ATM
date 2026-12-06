@@ -4,6 +4,7 @@ pub mod error;
 pub mod mail;
 pub mod od;
 pub mod reset;
+pub mod security;
 
 use axum::{
     Router,
@@ -20,6 +21,8 @@ pub struct AppState {
     pub mailer: Option<Arc<mail::Mailer>>,
     /// Checked logins remembered for 60 s (see auth::SessionCache).
     pub sessions: auth::SessionCache,
+    /// Brute-force counters (see security.rs).
+    pub limits: security::RateLimiter,
 }
 
 /// Builds the HTTP router. Kept separate from `main` so tests can call it
@@ -44,6 +47,7 @@ pub fn app(state: AppState) -> Router {
         .route("/od/{id}", get(od::get))
         .route("/od/{id}/cancel", post(od::cancel))
         .route("/od/{id}/decision", post(od::decide))
+        .layer(axum::middleware::map_response(security::security_headers))
         .with_state(state)
 }
 
@@ -66,7 +70,7 @@ mod tests {
         let pool = PgPoolOptions::new()
             .connect_lazy("postgres://unused@localhost/unused")
             .unwrap();
-        app(AppState { pool, mailer: None, sessions: Default::default() })
+        app(AppState { pool, mailer: None, sessions: Default::default(), limits: Default::default() })
     }
 
     async fn status(method: &str, path: &str) -> StatusCode {

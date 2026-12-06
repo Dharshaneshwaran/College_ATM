@@ -12,6 +12,7 @@ pub enum AppError {
     Unauthorized,
     Forbidden,
     NotFound(String),
+    TooManyRequests,
     Internal(String),
 }
 
@@ -22,6 +23,7 @@ impl IntoResponse for AppError {
             AppError::Unauthorized => (StatusCode::UNAUTHORIZED, "not logged in".to_string()),
             AppError::Forbidden => (StatusCode::FORBIDDEN, "not allowed for this role".to_string()),
             AppError::NotFound(m) => (StatusCode::NOT_FOUND, m),
+            AppError::TooManyRequests => (StatusCode::TOO_MANY_REQUESTS, "too many attempts, try again later".to_string()),
             AppError::Internal(detail) => {
                 // Log the detail on the server; never send internal details to the client.
                 eprintln!("internal error: {detail}");
