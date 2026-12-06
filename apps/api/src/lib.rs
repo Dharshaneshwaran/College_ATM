@@ -30,6 +30,9 @@ pub fn app(state: AppState) -> Router {
         .route("/auth/forgot-password", post(reset::forgot_password))
         .route("/auth/reset-password", post(reset::reset_password))
         .route("/me", get(auth::me))
+        .route("/me/attendance", get(attendance::my_attendance))
+        .route("/staff", get(attendance::staff))
+        .route("/students/{id}/attendance", get(attendance::student_attendance))
         .route("/classes", get(attendance::list_classes))
         .route("/classes/{id}/timetable", get(attendance::timetable))
         .route("/classes/{id}/students", get(attendance::class_students))
@@ -90,6 +93,9 @@ mod tests {
             ("GET", "/classes/1/timetable"),
             ("GET", "/classes/1/courses"),
             ("GET", "/od"),
+            ("GET", "/me/attendance"),
+            ("GET", "/staff"),
+            ("GET", "/students/1/attendance"),
             ("GET", "/od/1"),
             ("GET", "/attendance?class_id=1&date=2026-09-21"),
             ("POST", "/auth/logout"),

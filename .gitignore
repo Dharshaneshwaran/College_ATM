@@ -15,3 +15,6 @@ dist
 Thumbs.db
 .idea
 .vscode
+
+# Figma exports (local reference only)
+.figma/

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { ForgotPasswordPage, LoginPage } from './auth'
 import { api, getToken, setToken, type User } from './lib'
-import { AppShell } from './pages'
+import { AppShell } from './shell'
 
 export default function App() {
   // undefined = still checking the saved token, null = signed out.
@@ -21,7 +21,7 @@ export default function App() {
     setUser(null)
   }
 
-  if (user === undefined) return <div className="canvas h-dvh" aria-busy="true" />
+  if (user === undefined) return <div className="h-dvh bg-background" aria-busy="true" />
 
   return (
     <BrowserRouter>

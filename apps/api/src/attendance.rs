@@ -137,6 +137,59 @@ pub async fn courses(
 }
 
 #[derive(Serialize, sqlx::FromRow)]
+pub struct MyRecord {
+    date: NaiveDate,
+    period_no: i16,
+    status: String,
+    subject: Option<String>,
+}
+
+async fn records_for(pool: &sqlx::PgPool, student_id: i64) -> Result<Vec<MyRecord>, AppError> {
+    Ok(sqlx::query_as::<_, MyRecord>(
+        "SELECT a.date, a.period_no, a.status, t.subject
+         FROM attendance_records a
+         LEFT JOIN timetable_slots t ON t.class_id = a.class_id AND t.period_no = a.period_no
+              AND t.day_of_week = extract(isodow FROM a.date)::smallint
+         WHERE a.student_id = $1 ORDER BY a.date DESC, a.period_no LIMIT 1000",
+    )
+    .bind(student_id)
+    .fetch_all(pool)
+    .await?)
+}
+
+/// The signed-in user's own attendance marks, newest first (student screens).
+pub async fn my_attendance(user: AuthUser, State(state): State<AppState>) -> Result<Json<Vec<MyRecord>>, AppError> {
+    Ok(Json(records_for(&state.pool, user.id).await?))
+}
+
+/// One student's attendance marks (Mentor / HOD), for the OD review screen.
+pub async fn student_attendance(
+    user: AuthUser,
+    State(state): State<AppState>,
+    Path(student_id): Path<i64>,
+) -> Result<Json<Vec<MyRecord>>, AppError> {
+    require_marker(&user)?;
+    Ok(Json(records_for(&state.pool, student_id).await?))
+}
+#[derive(Serialize, sqlx::FromRow)]
+pub struct StaffInfo {
+    id: i64,
+    full_name: String,
+    email: String,
+    role: String,
+}
+
+/// Mentors and HODs, for the dashboards and the student's "My mentor & HOD" section (any signed-in user).
+pub async fn staff(_user: AuthUser, State(state): State<AppState>) -> Result<Json<Vec<StaffInfo>>, AppError> {
+    let rows = sqlx::query_as::<_, StaffInfo>(
+        "SELECT id, full_name, email, role FROM users WHERE role IN ('mentor', 'hod') ORDER BY role, full_name",
+    )
+    .fetch_all(&state.pool)
+    .await?;
+    Ok(Json(rows))
+}
+
+#[derive(Serialize, sqlx::FromRow)]
 pub struct StudentInfo {
     id: i64,
     full_name: String,

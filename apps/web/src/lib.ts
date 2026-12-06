@@ -106,3 +106,41 @@ export type OdRequest = {
   period_from: number; period_to: number; reason: string; proof_url: string; status: OdStatus
   created_at: string; approvals: OdApproval[]
 }
+
+export type MyRecord = { date: string; period_no: number; status: Status; subject: string | null }
+export type Staff = { id: number; full_name: string; email: string; role: Role }
+
+/** Period counts from attendance marks. No percentage: the rules are not decided yet (O-3). */
+export function countMarks(records: { status: Status }[]) {
+  const c = { present: 0, absent: 0, od: 0 }
+  for (const r of records) c[r.status]++
+  return { ...c, total: records.length, attended: c.present + c.od }
+}
+
+/** "Good morning" / "Good afternoon" / "Good evening", as in the Figma dashboards. */
+export function greeting(now = new Date()) {
+  const h = now.getHours()
+  return h < 12 ? 'Good morning,' : h < 17 ? 'Good afternoon,' : 'Good evening,'
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+/** "2026-11-24" -> "24 Nov 2026" (Figma date format). */
+export function fmtDate(iso: string) {
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number)
+  return `${d} ${MONTHS[m - 1]} ${y}`
+}
+
+/** Figma range format: "24 Nov – 25 Nov 2026", or one date. */
+export function fmtRange(from: string, to: string) {
+  if (from === to) return fmtDate(from)
+  const [a, b] = [fmtDate(from), fmtDate(to)]
+  return from.slice(0, 4) === to.slice(0, 4) ? `${a.slice(0, -5)} – ${b}` : `${a} – ${b}`
+}
+/** Timestamp -> "22 Nov 2026 · 10:15 AM". */
+export function fmtWhen(ts: string) {
+  const d = new Date(ts)
+  const t = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()} · ${t}`
+}
+
+export const roleLabel = (r: Role) => ({ student: 'Student', mentor: 'Mentor', hod: 'HOD' })[r]

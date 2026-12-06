@@ -210,7 +210,23 @@ pub async fn list(
     .bind(q.status)
     .fetch_all(&state.pool)
     .await?;
-    Ok(Json(rows.into_iter().map(OdView::finish).collect()))
+    let mut rows: Vec<OdView> = rows.into_iter().map(OdView::finish).collect();
+    // Attach approvals in one query (dashboards count mentor / HOD decisions).
+    let ids: Vec<i64> = rows.iter().map(|r| r.id).collect();
+    let approvals: Vec<(i64, String, String, String, Option<String>, DateTime<Utc>)> = sqlx::query_as(
+        "SELECT a.request_id, a.level, u.full_name, a.decision, a.remarks, a.decided_at
+         FROM od_approvals a JOIN users u ON u.id = a.approver_id
+         WHERE a.request_id = ANY($1) ORDER BY a.decided_at",
+    )
+    .bind(&ids)
+    .fetch_all(&state.pool)
+    .await?;
+    for (request_id, level, approver_name, decision, remarks, decided_at) in approvals {
+        if let Some(r) = rows.iter_mut().find(|r| r.id == request_id) {
+            r.approvals.push(Approval { level, approver_name, decision, remarks, decided_at });
+        }
+    }
+    Ok(Json(rows))
 }
 
 pub async fn get(

@@ -1,69 +1,121 @@
-/* Design tokens taken from the TMM ERP web app (D:\TMM\TMM\apps\web\src\styles\tailwind.css,
- * ".nav-theme"): white surfaces, hairline borders, near-black ink as the one accent, and colour
- * only where it carries meaning (green present, red absent, amber warning). Font: Roboto. */
-@font-face {
-  font-family: 'Roboto';
-  font-style: normal;
-  font-weight: 100 900;
-  font-display: swap;
-  src: url('/fonts/roboto-latin.woff2') format('woff2');
-}
-
+/* Design system for the web app. Tokens are read from the Figma file "OD Form App"
+ * (NlivdTHQppp30akxhhPaki): Inter, primary #2563eb, hero gradient #1e3a8a -> #2563eb,
+ * page #f1f5f9, ink #0f172a, muted #64748b, border #e2e8f0, radii 14/16/20, card shadow.
+ *
+ * Changes from Figma, made to pass WCAG 2.2 AA text contrast (4.5:1):
+ *   pill/tag text uses the 700 shade of its hue (Figma's 600 shades measured 2.86-3.95:1),
+ *   text placed directly on the page background uses --label (#475569) instead of --muted-foreground.
+ * Every role uses the blue hero (owner, 2026-12-06), replacing Figma's teal (Mentor) and purple (HOD). */
+@import '@fontsource-variable/inter';
 @import 'tailwindcss';
 
 :root {
-  --radius: 0.65rem;
-  --background: #f6f6f6;
-  --foreground: #262626;
+  /* Surfaces */
+  --background: #f1f5f9;
   --card: #ffffff;
-  --primary: #1c1c1c;
-  --primary-foreground: #ffffff;
-  --muted: #f4f4f4;
-  --muted-foreground: #6b6b6b;
-  --accent: #f4f4f4;
-  --border: #ececec;
-  --input: #e9edf4;
-  --ring: #1c1c1c;
-  --destructive: #e82646;
-  --success: #16a34a;
-  --success-soft: #ecfdf3;
-  --warning: #eab300;
-  --warning-soft: #fef8ea;
-  --nav-active: #eeeeee;
+  --foreground: #0f172a;
+  --label: #475569;            /* 7.58:1 on white */
+  --muted-foreground: #64748b; /* 4.76:1 on white; use only on cards */
+  --border: #e2e8f0;
+  --muted: #f1f5f9;
+
+  /* Brand */
+  --primary: #2563eb;          /* white text on it: 5.17:1 */
+  --primary-hover: #1d4ed8;
+  --primary-soft: #dbeafe;
+  --primary-tint: #eff6ff;
+  --primary-ink: #1d4ed8;      /* on primary-soft: 5.49:1 */
+  --hero-from: #1e3a8a;
+  --hero-to: #2563eb;
+  --ring: #2563eb;
+
+  /* Status (text on soft background, all >= 4.5:1) */
+  --success: #047857;  --success-soft: #d1fae5;
+  --warning: #b45309;  --warning-soft: #fef3c7;
+  --danger: #b91c1c;   --danger-soft: #fee2e2;  --danger-solid: #dc2626;
+  --mentor: #0f766e;   --mentor-soft: #ccfbf1;  --mentor-solid: #0d9488;
+  --hod: #6d28d9;      --hod-soft: #ede9fe;     --hod-solid: #7c3aed;
 }
 
 @theme inline {
+  --font-sans: 'Inter Variable', Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
   --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --color-card: var(--card);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
+  --color-foreground: var(--foreground);
+  --color-label: var(--label);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
   --color-border: var(--border);
-  --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-tint: var(--primary-tint);
+  --color-primary-ink: var(--primary-ink);
   --color-ring: var(--ring);
-  --color-destructive: var(--destructive);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
-  --color-nav-active: var(--nav-active);
-  --font-sans: Roboto, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-solid: var(--danger-solid);
+  --color-mentor: var(--mentor);
+  --color-mentor-soft: var(--mentor-soft);
+  --color-mentor-solid: var(--mentor-solid);
+  --color-hod: var(--hod);
+  --color-hod-soft: var(--hod-soft);
+  --color-hod-solid: var(--hod-solid);
+
+  /* Radius scale from Figma components */
+  --radius-tag: 8px;      /* role tags */
+  --radius-input: 14px;   /* Input Field box */
+  --radius-button: 16px;  /* Button/* */
+  --radius-stat: 18px;    /* Stat Card */
+  --radius-card: 20px;    /* Person / Request cards */
+  --radius-screen: 32px;  /* hero bottom corners */
+
+  /* Elevation from Figma effects */
+  --shadow-card: 0 4px 16px rgba(15, 23, 41, 0.08);
+  --shadow-bar: 0 -4px 16px rgba(15, 23, 41, 0.08);
+  --shadow-primary: 0 6px 16px rgba(38, 99, 235, 0.32);
+
+  /* Type scale from Figma text styles (size / line-height) */
+  --text-caption: 11px;  --text-caption--line-height: 13px;
+  --text-small: 12px;    --text-small--line-height: 15px;
+  --text-body: 13px;     --text-body--line-height: 16px;
+  --text-title: 15px;    --text-title--line-height: 18px;
+  --text-heading: 16px;  --text-heading--line-height: 19px;
+  --text-h2: 22px;       --text-h2--line-height: 27px;
+  --text-stat: 26px;     --text-stat--line-height: 31px;
+  --text-display: 34px;  --text-display--line-height: 41px;
 }
 
 @layer base {
   * { border-color: var(--border); }
-  body { background: var(--background); color: var(--foreground); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
-  .canvas {
-    background-color: var(--background);
-    background-image:
-      linear-gradient(to right, rgba(17, 17, 17, 0.035) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(17, 17, 17, 0.035) 1px, transparent 1px);
-    background-size: 44px 44px;
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
   }
+  :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+}
+
+@utility hero {
+  background-image: linear-gradient(135deg, var(--hero-from), var(--hero-to));
+  color: #ffffff;
+}
+
+/* Respect the iPhone home-indicator area for the fixed bottom bars. */
+@utility pb-safe {
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
 }
