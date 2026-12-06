@@ -1,0 +1,16 @@
+{
+  "name": "collageattdence",
+  "private": true,
+  "scripts": {
+    "dev:api": "cargo run -p attendance-api",
+    "dev:web": "pnpm --filter web dev",
+    "db:check": "cargo run -p attendance-api --example db_check",
+    "build:api": "cargo build -p attendance-api",
+    "build:web": "pnpm --filter web build",
+    "build": "pnpm build:api && pnpm build:web",
+    "test:api": "cargo test --workspace",
+    "test": "pnpm test:api",
+    "lint:web": "pnpm --filter web lint",
+    "lint": "pnpm lint:web"
+  }
+}
