@@ -10,7 +10,7 @@ import type { ReactNode } from 'react'
 import { NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import { AttendancePage } from './attendance'
 import { HomePage } from './home'
-import { cn, useLoad, type ClassInfo, type User } from './lib'
+import { cn, initials, useLoad, type ClassInfo, type User } from './lib'
 import { CoursesPage, ProfilePage, TimetablePage } from './misc'
 import { NewOdPage, OdDetailPage, OdListPage } from './od'
 import { SessionContext } from './session'
@@ -49,7 +49,7 @@ export function GreetingHero({ name, line }: { name: string; line: string; role?
     <header className="hero relative h-[226px] px-[27px] pt-[max(48px,env(safe-area-inset-top))]">
       <div className="flex items-center gap-[9px] pt-4">
         <span className="grid size-[53px] shrink-0 place-items-center rounded-full bg-primary text-[17px] font-extrabold text-white ring-2 ring-white/70" aria-hidden>
-          {name.replace(/^(dr|mr|mrs|ms|prof)\.?\s+/i, '').split(/\s+/).filter(Boolean).map(p => p[0]).slice(0, 2).join('').toUpperCase()}
+          {initials(name)}
         </span>
         <div className="min-w-0">
           <p className="truncate text-[14px] leading-[17px]">Hello, {name} 👋</p>
@@ -67,7 +67,7 @@ export function Screen({ hero, children, bar, overlap }: { hero: ReactNode; chil
   return (
     <div className={cn('mx-auto w-full max-w-[520px] bg-white', bar ? 'pb-32' : 'pb-28')}>
       {hero}
-      <div className={cn('relative flex flex-col gap-4 px-5', overlap ? '-mt-[66px]' : '-mt-2 pt-2')}>{children}</div>
+      <div className={cn('relative flex min-w-0 flex-col gap-4 overflow-hidden px-5', overlap ? '-mt-[66px]' : '-mt-2 pt-2')}>{children}</div>
       {bar && (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#d7d7d7] bg-white px-5 pt-3 shadow-[0_-4px_10px_rgba(0,0,0,0.06)] pb-safe">
           <div className="mx-auto flex max-w-[480px] gap-3">{bar}</div>

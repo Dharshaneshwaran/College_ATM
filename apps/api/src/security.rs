@@ -85,14 +85,30 @@ impl RateLimiter {
     }
 }
 
-/// Client address from the TCP connection. Behind a reverse proxy this is the proxy's address,
-/// so per-address limits then apply to all users together (see docs/security.md).
+/// Client address. Normally the TCP peer. With TRUST_PROXY=1 (only when the API is reachable
+/// solely through your own reverse proxy), the last address in X-Forwarded-For is used, which is
+/// the one the proxy itself added; earlier entries can be forged by the client.
 pub struct ClientIp(pub IpAddr);
+
+fn trust_proxy() -> bool {
+    static T: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *T.get_or_init(|| std::env::var("TRUST_PROXY").is_ok_and(|v| v == "1" || v.eq_ignore_ascii_case("true")))
+}
+
+/// Last entry of X-Forwarded-For, if it parses as an IP address.
+pub fn forwarded_ip(value: &str) -> Option<IpAddr> {
+    value.rsplit(',').next()?.trim().parse().ok()
+}
 
 impl<S: Send + Sync> FromRequestParts<S> for ClientIp {
     type Rejection = std::convert::Infallible;
 
     async fn from_request_parts(parts: &mut Parts, _: &S) -> Result<Self, Self::Rejection> {
+        if trust_proxy() {
+            if let Some(ip) = parts.headers.get("x-forwarded-for").and_then(|v| v.to_str().ok()).and_then(forwarded_ip) {
+                return Ok(ClientIp(ip));
+            }
+        }
         let ip = parts
             .extensions
             .get::<ConnectInfo<SocketAddr>>()
@@ -129,6 +145,13 @@ mod tests {
         }
         assert!(r.check_and_hit("k", &l).is_err());
         assert!(r.check_and_hit("other", &l).is_ok());
+    }
+
+    #[test]
+    fn forwarded_ip_takes_last_entry() {
+        assert_eq!(forwarded_ip("1.2.3.4, 10.0.0.5").unwrap().to_string(), "10.0.0.5");
+        assert_eq!(forwarded_ip("203.0.113.7").unwrap().to_string(), "203.0.113.7");
+        assert!(forwarded_ip("not-an-ip").is_none());
     }
 
     #[test]

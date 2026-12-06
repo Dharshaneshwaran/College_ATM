@@ -4,7 +4,7 @@
 import { cva, type VariantProps } from 'class-variance-authority'
 import { ArrowUpRight, CalendarDays, ChevronRight } from 'lucide-react'
 import type { ComponentProps, ReactNode } from 'react'
-import { cn, type OdStatus, type Role } from './lib'
+import { cn, initials, type OdStatus, type Role } from './lib'
 
 /* ---------- Buttons: one height per size, Figma radius 16 ---------- */
 const buttonVariants = cva(
@@ -144,10 +144,6 @@ const ROLE_STYLE: Record<Role, { tag: string; avatar: string; label: string }> =
   hod: { tag: 'bg-hod-soft text-hod', avatar: 'bg-hod-solid', label: 'HOD' },
 }
 
-function initials(name: string) {
-  const parts = name.replace(/^(dr|mr|mrs|ms|prof)\.?\s+/i, '').split(/\s+/).filter(Boolean)
-  return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase() || '?'
-}
 
 export function Avatar({ name, role, size = 52, text }: { name: string; role: Role; size?: number; text?: string }) {
   return (
@@ -198,7 +194,7 @@ export function StatCard({ value, label, sub, onClick }: { value: ReactNode; lab
     <>
       <span className="flex items-start justify-between gap-2">
         <span className="min-w-0">
-          <span className="block truncate text-[16px] leading-5 text-black">{label}</span>
+          <span className="block text-[16px] leading-5 text-black">{label}</span>
           {sub && <span className="mt-1 block truncate text-[12px] leading-4 text-[#666666]">{sub}</span>}
         </span>
         {onClick && <ArrowUpRight className="size-3.5 shrink-0 text-[#333333]" />}
@@ -223,7 +219,7 @@ export function QuickAction({ label, icon, onClick }: { label: string; icon: Rea
 /** Teacher list row ("Casual Leave: 5/12  [View]"): title, sub line, outline button, bottom line. */
 export function ListRow({ title, sub, action, onClick, right }: { title: ReactNode; sub?: ReactNode; action?: string; onClick?: () => void; right?: ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-3 border-b border-[#dadada] pb-3">
+    <div className="flex min-w-0 items-center justify-between gap-3 border-b border-[#dadada] pb-3">
       <div className="min-w-0">
         <p className="truncate text-[16px] leading-5 font-medium text-black">{title}</p>
         {sub && <p className="mt-1 truncate text-[12px] leading-4 text-[#666666]">{sub}</p>}

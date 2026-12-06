@@ -324,7 +324,7 @@ function Sheet({ classId, date, periodNo, title, students, saved, onSaved }: {
       </div>
       {(error || notice) && <div className="px-4 pt-3">{error ? <Notice tone="error">{error}</Notice> : <Notice tone="success">{notice}</Notice>}</div>}
       {students.length === 0 ? (
-        <p className="p-6 text-center text-sm text-muted-foreground">No students are in this class yet. Create them with <code>pnpm user:create</code>.</p>
+        <p className="p-6 text-center text-sm text-muted-foreground">No students are in this class yet.</p>
       ) : (
         <table className="w-full border-collapse text-sm">
           <thead>

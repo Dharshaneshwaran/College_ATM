@@ -51,7 +51,7 @@ function ListSection({ title, action, onAction, children }: { title: string; act
           </button>
         )}
       </div>
-      <div className="grid gap-5">{children}</div>
+      <div className="grid min-w-0 gap-5 [&>*]:min-w-0">{children}</div>
     </section>
   )
 }

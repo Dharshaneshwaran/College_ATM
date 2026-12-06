@@ -36,7 +36,11 @@ const TOKEN_KEY = 'attendance.token'
 export const getToken = () => localStorage.getItem(TOKEN_KEY)
 export const setToken = (t: string | null) => (t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY))
 
-/** Calls the Rust API through the Vite proxy (/api/* -> 127.0.0.1:3000). */
+/** Where the API is. Locally the Vite proxy forwards /api/* to 127.0.0.1:3000. In a production
+ *  build, set VITE_API_BASE (e.g. https://api.example.edu) or serve the API under /api. */
+const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined)?.replace(/\/$/, '') || '/api'
+
+/** Calls the Rust API. */
 export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   const headers: Record<string, string> = {}
   if (init.body !== undefined) headers['Content-Type'] = 'application/json'
@@ -44,7 +48,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   if (token) headers.Authorization = `Bearer ${token}`
   let res: Response
   try {
-    res = await fetch(`/api${path}`, {
+    res = await fetch(`${API_BASE}${path}`, {
       method: init.method ?? (init.body !== undefined ? 'POST' : 'GET'),
       headers,
       body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
@@ -153,6 +157,12 @@ export function fmtWhen(ts: string) {
   const d = new Date(ts)
   const t = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()} · ${t}`
+}
+
+/** Up to two initials from letters only ("Dr. Meena Krishnan" -> "MK", "Ravi (temp)" -> "RT"). */
+export function initials(name: string) {
+  const words = name.replace(/^(dr|mr|mrs|ms|prof)\.?\s+/i, '').split(/[^\p{L}]+/u).filter(Boolean)
+  return ((words[0]?.[0] ?? '') + (words.length > 1 ? words[words.length - 1][0] : '')).toUpperCase() || '?'
 }
 
 export const roleLabel = (r: Role) => ({ student: 'Student', mentor: 'Mentor', hod: 'HOD' })[r]
