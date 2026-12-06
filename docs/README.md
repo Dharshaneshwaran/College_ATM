@@ -1,6 +1,6 @@
 # College OD + Attendance System: Documentation
 
-Status: **phase-1 skeleton created and verified** (see runbooks/setup-and-verification.md). No business code yet.
+Status: **phase 1 done; phase 2 API done; phase 3 timetable + marking done** (see runbooks/setup-and-verification.md). No web screens yet.
 
 A college app that has two modules:
 1. **OD (On-Duty) management**: designed in Figma, 10 screens.

@@ -50,3 +50,42 @@ Known warning: `unused dependency sqlx`. Expected until the database code is add
 1. Get the connection string from the Neon Console (or the Neon CLI).
 2. Copy `.env.example` to `.env.local` and set `DATABASE_URL`. `.env.local` is git-ignored.
 3. Run the check (code to be added): connect with `PgPool::connect` and run `SELECT version()`.
+
+
+## Phase 2 + phase 3 (partial), 2026-12-06
+Owner decisions used: email + password login; Mentor and HOD mark attendance for all students; Neon DB; timetable from the AI&DS A, I year image. Percentage (O-3) and Late/Half-day (O-4) are **not built**, owner will decide later.
+
+### Database (migrations in `apps/api/migrations`, applied to Neon with `pnpm db:migrate`)
+| Migration | Contents |
+|---|---|
+| 0001 users_and_sessions | `users` (email unique case-insensitive, Argon2id hash, role student/mentor/hod, full_name), `sessions` (SHA-256 of token, expiry) |
+| 0002 timetable | `classes`, `class_periods`, `timetable_slots` (ISO day 1 = Mon), `class_students` |
+| 0003 attendance_records | one row per student + date + period; status present/absent/od; marked_by; method + nullable lat/lng/accuracy for geofence later |
+| 0004 seed | AI&DS A timetable: 7 periods (09:05-10:00 ... 15:45-16:30, afternoon read as PM), 42 Mon-Sat slots, labels exactly as printed |
+
+### API (`pnpm dev:api`, http://127.0.0.1:3000). All routes except health and login need `Authorization: Bearer <token>`.
+| Route | Who | Does |
+|---|---|---|
+| `POST /auth/login` `{email,password}` | anyone | returns `{token,user}`; same error for unknown email and wrong password |
+| `POST /auth/logout` | logged in | deletes the session |
+| `GET /me` | logged in | current user |
+| `GET /classes`, `GET /classes/{id}/timetable` | logged in | class list, periods + slots |
+| `GET /classes/{id}/students` | Mentor, HOD | students of a class |
+| `POST /attendance` `{class_id,date,period_no,records:[{student_id,status}]}` | Mentor, HOD | saves one period; re-marking overwrites (correction); all-or-nothing |
+| `GET /attendance?class_id=&date=` | Mentor, HOD | records for a class on a date |
+
+`POST /attendance` rejects: periods not on the timetable for that weekday (e.g. Sunday, period 8), dates before the timetable's w.e.f. date, students not in the class, duplicate or empty lists, unknown statuses.
+
+### Tools
+- `pnpm db:migrate`: apply migrations. `cargo run -p attendance-api --example show_timetable`: print stored timetable.
+- `pnpm user:create -- <student|mentor|hod> <email> "<name>" [class_id]` with the password in `USER_PASSWORD`. Only way to create accounts for now (O-15).
+
+### Verified
+| Check | Result |
+|---|---|
+| `cargo test --workspace` | 10 passed, no build warnings |
+| `pnpm db:migrate` on Neon | 4 migrations applied |
+| `show_timetable` vs the image | all 7 period times and 42 cells match |
+| Live API with 4 temporary `@test.invalid` accounts | login ok; wrong password / unknown email both 400 with the same message; mentor marked 2 students, HOD re-marked 1 as OD; student marking 403; Sunday, period 8, before w.e.f. date, student not in class: 400; status `late`: 422; logout then `/me`: 401 |
+| Password storage | stored as `$argon2id$...` |
+| Cleanup | test accounts and their records deleted; DB now has 0 users, 42 timetable slots |

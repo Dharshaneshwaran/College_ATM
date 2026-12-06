@@ -5,6 +5,8 @@
     "dev:api": "cargo run -p attendance-api",
     "dev:web": "pnpm --filter web dev",
     "db:check": "cargo run -p attendance-api --example db_check",
+    "db:migrate": "cargo run -p attendance-api --example migrate",
+    "user:create": "cargo run -p attendance-api --example create_user",
     "build:api": "cargo build -p attendance-api",
     "build:web": "pnpm --filter web build",
     "build": "pnpm build:api && pnpm build:web",
