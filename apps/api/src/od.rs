@@ -311,6 +311,8 @@ pub struct DecisionRequest {
 pub struct DecisionResponse {
     request: OdView,
     periods_marked_od: u64,
+    /// True when the approval email reached Brevo (only sent on the HOD's final approval).
+    mail_sent: bool,
 }
 
 pub async fn decide(
@@ -356,7 +358,35 @@ pub async fn decide(
     tx.commit().await?;
 
     let request = load(&state.pool, id).await?.ok_or_else(|| AppError::Internal("od vanished".into()))?;
-    Ok(Json(DecisionResponse { request, periods_marked_od: marked }))
+    // Owner, 2026-12-06: once approved, send a mail. Sent to the student after the HOD's final
+    // approval. A failed email is logged and reported, but does not undo the approval.
+    let mail_sent = if next == "approved" { send_approval_mail(&state, &request).await } else { false };
+    Ok(Json(DecisionResponse { request, periods_marked_od: marked, mail_sent }))
+}
+
+async fn send_approval_mail(state: &AppState, r: &OdView) -> bool {
+    let Some(mailer) = state.mailer.as_ref() else {
+        eprintln!("approval mail not sent: BREVO_* not configured");
+        return false;
+    };
+    let dates = if r.from_date == r.to_date { r.from_date.to_string() } else { format!("{} to {}", r.from_date, r.to_date) };
+    let subject = format!("OD approved: {} ({})", r.event_title, r.request_code);
+    let text = format!(
+        "Hello {name},\n\nYour OD request {code} for \"{event}\" on {dates} (periods {pf} to {pt}) has been approved by the HOD.\nThese periods are marked OD in your attendance.\n",
+        name = r.student_name, code = r.request_code, event = r.event_title, pf = r.period_from, pt = r.period_to
+    );
+    let e = crate::reset::html_escape;
+    let html = format!(
+        "<p>Hello {name},</p><p>Your OD request <strong>{code}</strong> for <strong>{event}</strong> on {dates} (periods {pf} to {pt}) has been <strong>approved by the HOD</strong>.</p><p>These periods are marked OD in your attendance.</p>",
+        name = e(&r.student_name), code = e(&r.request_code), event = e(&r.event_title), pf = r.period_from, pt = r.period_to
+    );
+    match mailer.send(&r.student_email, &subject, &html, &text).await {
+        Ok(_) => true,
+        Err(err) => {
+            eprintln!("approval mail to student {} failed: {err}", r.student_id);
+            false
+        }
+    }
 }
 
 #[cfg(test)]

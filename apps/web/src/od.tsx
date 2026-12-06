@@ -330,10 +330,10 @@ function ReviewRequest({ od, onChanged }: { od: OdRequest; onChanged: () => void
     setPending(true)
     setError('')
     try {
-      const res = await api<{ request: OdRequest; periods_marked_od: number }>(`/od/${od.id}/decision`, { body: { decision, remarks } })
+      const res = await api<{ request: OdRequest; periods_marked_od: number; mail_sent: boolean }>(`/od/${od.id}/decision`, { body: { decision, remarks } })
       setNotice(
         res.request.status === 'approved'
-          ? `Approved. ${res.periods_marked_od} period${res.periods_marked_od === 1 ? '' : 's'} marked OD in attendance.`
+          ? `Approved. ${res.periods_marked_od} period${res.periods_marked_od === 1 ? '' : 's'} marked OD in attendance. ${res.mail_sent ? 'Approval email sent to the student.' : 'The approval email could not be sent.'}`
           : decision === 'approve' ? 'Approved and sent to the HOD.' : 'Rejected.',
       )
       setRemarks('')
