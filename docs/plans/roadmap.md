@@ -10,7 +10,7 @@ Order is **Decided** (web first, then mobile, geofence after attendance). Conten
 | 3 | Timetable and attendance (marking, percentage, 75% warning) | Timetable + marking done. Percentage and warning wait for O-3 |
 | 4 | Excel/CSV import |
 | 5 | OD workflow from Figma, with OD = Present integration | Done (Drive-link proof). Open: O-7/O-8 confirm, OD letter |
-| 6 | Web polish and deployment (hosting chosen then) | Web UI built (TMM style): login, forgot password, timetable, courses, mark attendance, OD. Hosting not chosen |
+| 6 | Web polish and deployment (hosting chosen then) | Desktop: TMM style. Mobile: OD Figma screens + attendance. Teacher-style mobile look postponed. Hosting not chosen |
 | 7 | Android and iOS native apps |
 | 8 | Geofence attendance |
 

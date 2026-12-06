@@ -97,3 +97,13 @@ Owner decisions used: email + password login; Mentor and HOD mark attendance for
 - Web (apps/web, Tailwind, styled after D:\TMM\TMM): pnpm dev:api then pnpm dev:web, open http://127.0.0.1:5173.
 - cargo test: 16 passed. Web build + oxlint: 0 warnings.
 - pnpm dev:api now runs --release (debug Argon2 made login slow).
+
+## 2026-12-06 (later): mobile screens, speed, desktop restored
+- Web layout switches at 1024 px (App.tsx). Desktop (>= 1024 px): the earlier TMM-style black/colour UI, files in apps/web/src/desktop, colours scoped to `.desktop` in desktop/desktop.css. Mobile (< 1024 px): screens from the Figma file "OD Form App" (sign in, forgot password, Home per role, New OD, Request status, Review, Attendance, Timetable, Courses, Profile), all roles in blue (owner). Bottom nav: Home, Requests/Approvals, Attendance, Profile ("Alerts" is not built).
+- Mobile design tokens are read from the Figma file (Inter, #2563eb, radii 14/16/20, card shadow). Pill and tag text uses darker shades than Figma so text contrast passes WCAG 2.2 AA (4.5:1); measured values are in apps/web/src/index.css.
+- Rows the database has no data for (register number, phone, CGPA, arrears, staff ID, mentees, attendance %) are left out of the screens, not invented.
+- New API routes: GET /me/attendance (own marks), GET /staff (mentors + HOD), GET /students/{id}/attendance (Mentor/HOD).
+- Speed: each database round trip from this machine to Neon us-east-2 measured about 320 ms (TCP connect). The API now remembers a checked login for 60 s (logout and password reset clear it at once): repeated /me went from 677 ms to 1 ms. The web app loads /classes in parallel with the login check. Moving the database to Neon Singapore is the larger fix; Neon cannot change a project's region, so it needs a new project (neon.com/docs/introduction/regions).
+- Checks: cargo test 17 passed; web build and oxlint 0 warnings; desktop screenshots of timetable and mark attendance taken with headless Edge (HOD account).
+- Teacher-style mobile look (Figma "Apnaschool", TEACHER FLOW section 2:4278): owner postponed it.
+- Test accounts still in the database (all @test.invalid, plus a temporary mentor dharshaneshwaran@gmail.com): delete before real use.
