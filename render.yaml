@@ -7,9 +7,8 @@ services:
     runtime: rust
     plan: free
     # A region cannot be changed after creation (render.com/docs/regions). The Neon database is in
-    # AWS us-east-2 (Ohio), so the API goes to Ohio. If the database is moved to Neon Singapore
-    # first, change this to singapore before creating the service.
-    region: ohio
+    # AWS ap-southeast-1 (Singapore) since 2026-12-06, so the API goes to Singapore.
+    region: singapore
     # Render uses the latest stable Rust toolchain by default (render.com/docs/rust-toolchain).
     buildCommand: cargo build --release -p attendance-api
     startCommand: ./target/release/attendance-api
@@ -31,13 +30,13 @@ services:
         value: Ruroxz Services
       # Public address of the web app, used for the buttons in emails (e.g. https://<web>.onrender.com).
       - key: APP_URL
-        sync: false
+        value: https://attendance.ruroxz.in
       # Public https address of the logo shown in emails. Empty = the badge shows "Ruroxz Services".
       - key: EMAIL_LOGO_URL
         sync: false
       # Web app address(es) allowed to call the API from the browser, e.g. https://<web>.onrender.com
       - key: CORS_ORIGINS
-        sync: false
+        value: https://attendance.ruroxz.in
       # Traffic reaches the service only through Render's proxy, which puts the real client IP first
       # in X-Forwarded-For (Render staff, feedback.render.com). Verify after deploy, see
       # docs/runbooks/render.md.

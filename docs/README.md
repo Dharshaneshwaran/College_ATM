@@ -31,6 +31,7 @@ Geofence-based attendance is a **later phase**.
 | [security.md](security.md) | Security tests, results, fixes, open risks |
 | [runbooks/production.md](runbooks/production.md) | Deploy steps, environment variables, first accounts |
 | [runbooks/render.md](runbooks/render.md) | Deploying the API on Render (Blueprint, self-ping, checks) |
+| [runbooks/env.md](runbooks/env.md) | Production environment variables (Render, Vercel), DB migration record |
 
 ## Reference
 Structure follows the TMM project docs at `D:\TMM\TMM\docs` (decisions, architecture, plans, runbooks). That project uses Bazel. **This project does not** (see the stack decision).

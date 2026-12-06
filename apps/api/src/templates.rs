@@ -141,6 +141,34 @@ pub fn reset_code(brand: &Brand, name: &str, code: &str, ttl_seconds: i32) -> Em
     Email { subject, html: layout(brand, "Password reset", &format!("Your code is {code}. It is valid for {ttl_seconds} seconds."), &body), text }
 }
 
+/// Welcome / onboarding: how to sign in. The temporary password is included because the owner
+/// set one shared starting password; the email tells the user to change it.
+pub fn welcome(brand: &Brand, name: &str, email: &str, role: &str, temp_password: &str) -> Email {
+    let subject = "Your OD & Attendance account is ready".to_string();
+    let rows = [
+        ("Sign-in email", email.to_string()),
+        ("Temporary password", temp_password.to_string()),
+        ("Role", role.to_string()),
+    ];
+    let mut body = para(&format!("Hi {}, your account for the college {} app is ready.", strong(name), strong("OD & Attendance")));
+    body += &para("Use these details to sign in:");
+    body += &details_html(&rows);
+    body += r#"<div style="height:22px"></div>"#;
+    if let Some(href) = brand.link("/login") {
+        body += &button("Sign in", &href, true);
+    }
+    body += &para(&format!(
+        "After you sign in, change your password: Profile &rarr; {}.",
+        strong("Change password")
+    ));
+    let text = format!(
+        "Your OD & Attendance account is ready\n\nHi {name}, your account for the college OD & Attendance app is ready.\n\n{rows}{link}\nAfter you sign in, change your password: Profile > Change password.\n\nNeed help? Email {SUPPORT_EMAIL}\n",
+        rows = details_text(&rows),
+        link = brand.link("/login").map(|l| format!("\nSign in: {l}\n")).unwrap_or_default()
+    );
+    Email { subject, html: layout(brand, "Welcome to OD & Attendance", "Your account is ready. Sign in with your college email.", &body), text }
+}
+
 pub struct OdApproved<'a> {
     pub request_id: i64,
     pub student_name: &'a str,
