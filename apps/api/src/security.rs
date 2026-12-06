@@ -86,8 +86,10 @@ impl RateLimiter {
 }
 
 /// Client address. Normally the TCP peer. With TRUST_PROXY=1 (only when the API is reachable
-/// solely through your own reverse proxy), the last address in X-Forwarded-For is used, which is
-/// the one the proxy itself added; earlier entries can be forged by the client.
+/// solely through a reverse proxy), it is read from X-Forwarded-For instead. Which entry holds the
+/// real client depends on the proxy: Render puts it FIRST (Render staff on feedback.render.com,
+/// "Send the correct X_FORWARDED_FOR"), so set FORWARDED_IP_POSITION=first there. Proxies that
+/// append (nginx, AWS ALB) put it LAST, which is the default.
 pub struct ClientIp(pub IpAddr);
 
 fn trust_proxy() -> bool {
@@ -95,9 +97,15 @@ fn trust_proxy() -> bool {
     *T.get_or_init(|| std::env::var("TRUST_PROXY").is_ok_and(|v| v == "1" || v.eq_ignore_ascii_case("true")))
 }
 
-/// Last entry of X-Forwarded-For, if it parses as an IP address.
-pub fn forwarded_ip(value: &str) -> Option<IpAddr> {
-    value.rsplit(',').next()?.trim().parse().ok()
+fn take_first() -> bool {
+    static F: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *F.get_or_init(|| std::env::var("FORWARDED_IP_POSITION").is_ok_and(|v| v.eq_ignore_ascii_case("first")))
+}
+
+/// First or last entry of X-Forwarded-For, if it parses as an IP address.
+pub fn forwarded_ip(value: &str, first: bool) -> Option<IpAddr> {
+    let entry = if first { value.split(',').next() } else { value.rsplit(',').next() };
+    entry?.trim().parse().ok()
 }
 
 impl<S: Send + Sync> FromRequestParts<S> for ClientIp {
@@ -105,7 +113,7 @@ impl<S: Send + Sync> FromRequestParts<S> for ClientIp {
 
     async fn from_request_parts(parts: &mut Parts, _: &S) -> Result<Self, Self::Rejection> {
         if trust_proxy() {
-            if let Some(ip) = parts.headers.get("x-forwarded-for").and_then(|v| v.to_str().ok()).and_then(forwarded_ip) {
+            if let Some(ip) = parts.headers.get("x-forwarded-for").and_then(|v| v.to_str().ok()).and_then(|v| forwarded_ip(v, take_first())) {
                 return Ok(ClientIp(ip));
             }
         }
@@ -148,10 +156,11 @@ mod tests {
     }
 
     #[test]
-    fn forwarded_ip_takes_last_entry() {
-        assert_eq!(forwarded_ip("1.2.3.4, 10.0.0.5").unwrap().to_string(), "10.0.0.5");
-        assert_eq!(forwarded_ip("203.0.113.7").unwrap().to_string(), "203.0.113.7");
-        assert!(forwarded_ip("not-an-ip").is_none());
+    fn forwarded_ip_first_or_last() {
+        assert_eq!(forwarded_ip("1.2.3.4, 10.0.0.5", false).unwrap().to_string(), "10.0.0.5");
+        assert_eq!(forwarded_ip("1.2.3.4, 10.0.0.5", true).unwrap().to_string(), "1.2.3.4");
+        assert_eq!(forwarded_ip("203.0.113.7", true).unwrap().to_string(), "203.0.113.7");
+        assert!(forwarded_ip("not-an-ip", false).is_none());
     }
 
     #[test]
