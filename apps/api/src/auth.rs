@@ -11,6 +11,11 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex},
+    time::{Duration, Instant},
+};
 
 use crate::{AppState, error::AppError};
 
@@ -101,17 +106,64 @@ impl FromRequestParts<AppState> for AuthUser {
 
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, AppError> {
         let token = bearer_token(&parts.headers).ok_or(AppError::Unauthorized)?;
+        let hash = token_hash(token);
+        if let Some(user) = state.sessions.get(&hash) {
+            return Ok(user);
+        }
         let row: Option<(i64, String, String, String)> = sqlx::query_as(
             "SELECT u.id, u.email, u.role, u.full_name
              FROM sessions s JOIN users u ON u.id = s.user_id
              WHERE s.token_hash = $1 AND s.expires_at > now()",
         )
-        .bind(token_hash(token))
+        .bind(&hash)
         .fetch_optional(&state.pool)
         .await?;
         let (id, email, role, full_name) = row.ok_or(AppError::Unauthorized)?;
         let role = Role::parse(&role).ok_or_else(|| AppError::Internal(format!("bad role {role}")))?;
-        Ok(AuthUser { id, email, role, full_name })
+        let user = AuthUser { id, email, role, full_name };
+        state.sessions.put(hash, user.clone());
+        Ok(user)
+    }
+}
+
+/// How long a checked login is remembered in memory. Each request otherwise needs a database
+/// round trip (about 650 ms to the current Neon region). Logout and password reset clear it at once.
+pub const SESSION_CACHE_TTL: Duration = Duration::from_secs(60);
+
+/// In-memory cache of checked sessions, keyed by token hash. Only valid for a single API process.
+#[derive(Clone, Default)]
+pub struct SessionCache(Arc<Mutex<HashMap<Vec<u8>, (AuthUser, Instant)>>>);
+
+impl SessionCache {
+    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<Vec<u8>, (AuthUser, Instant)>> {
+        // A panic while holding the lock cannot leave the map half-written, so recover it.
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub fn get(&self, hash: &[u8]) -> Option<AuthUser> {
+        let mut map = self.lock();
+        match map.get(hash) {
+            Some((user, at)) if at.elapsed() < SESSION_CACHE_TTL => Some(user.clone()),
+            Some(_) => {
+                map.remove(hash);
+                None
+            }
+            None => None,
+        }
+    }
+
+    pub fn put(&self, hash: Vec<u8>, user: AuthUser) {
+        let mut map = self.lock();
+        map.retain(|_, (_, at)| at.elapsed() < SESSION_CACHE_TTL);
+        map.insert(hash, (user, Instant::now()));
+    }
+
+    pub fn remove(&self, hash: &[u8]) {
+        self.lock().remove(hash);
+    }
+
+    pub fn remove_user(&self, user_id: i64) {
+        self.lock().retain(|_, (u, _)| u.id != user_id);
     }
 }
 
@@ -170,8 +222,10 @@ pub async fn login(
 
 pub async fn logout(State(state): State<AppState>, headers: HeaderMap) -> Result<(), AppError> {
     let token = bearer_token(&headers).ok_or(AppError::Unauthorized)?;
+    let hash = token_hash(token);
+    state.sessions.remove(&hash);
     sqlx::query("DELETE FROM sessions WHERE token_hash = $1")
-        .bind(token_hash(token))
+        .bind(hash)
         .execute(&state.pool)
         .await?;
     Ok(())
@@ -206,6 +260,21 @@ mod tests {
         assert!(h.starts_with("$argon2id$"));
         assert!(verify_password("correct horse", &h));
         assert!(!verify_password("wrong", &h));
+    }
+
+    #[test]
+    fn session_cache_put_get_remove() {
+        let cache = SessionCache::default();
+        let u = |id| AuthUser { id, email: format!("{id}@x"), role: Role::Student, full_name: "X".into() };
+        cache.put(vec![1], u(10));
+        cache.put(vec![2], u(10));
+        cache.put(vec![3], u(20));
+        assert_eq!(cache.get(&[1]).map(|x| x.id), Some(10));
+        cache.remove(&[1]);
+        assert!(cache.get(&[1]).is_none());
+        cache.remove_user(10);
+        assert!(cache.get(&[2]).is_none());
+        assert_eq!(cache.get(&[3]).map(|x| x.id), Some(20));
     }
 
     #[test]

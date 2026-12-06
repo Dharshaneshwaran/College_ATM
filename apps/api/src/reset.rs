@@ -207,6 +207,7 @@ pub async fn reset_password(
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
+    state.sessions.remove_user(user_id);
     Ok(Json(Message { message: "Password changed. Sign in with the new password.".to_string() }))
 }
 

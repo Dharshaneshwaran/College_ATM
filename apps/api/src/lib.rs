@@ -18,6 +18,8 @@ pub struct AppState {
     pub pool: PgPool,
     /// Brevo email sender. None when BREVO_* is not configured (forgot password then fails with 500).
     pub mailer: Option<Arc<mail::Mailer>>,
+    /// Checked logins remembered for 60 s (see auth::SessionCache).
+    pub sessions: auth::SessionCache,
 }
 
 /// Builds the HTTP router. Kept separate from `main` so tests can call it
@@ -64,7 +66,7 @@ mod tests {
         let pool = PgPoolOptions::new()
             .connect_lazy("postgres://unused@localhost/unused")
             .unwrap();
-        app(AppState { pool, mailer: None })
+        app(AppState { pool, mailer: None, sessions: Default::default() })
     }
 
     async fn status(method: &str, path: &str) -> StatusCode {

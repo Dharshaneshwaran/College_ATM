@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { ForgotPasswordPage, LoginPage } from './auth'
-import { api, getToken, setToken, type User } from './lib'
+import { api, getToken, prefetch, setToken, type User } from './lib'
 import { AppShell } from './shell'
 
 export default function App() {
@@ -10,6 +10,8 @@ export default function App() {
 
   useEffect(() => {
     if (user !== undefined) return
+    // Start loading the class while the saved login is still being checked.
+    prefetch('/classes')
     api<User>('/me')
       .then(setUser)
       .catch(() => { setToken(null); setUser(null) })
@@ -26,7 +28,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/login" element={user ? <Navigate to="/app" replace /> : <LoginPage onLogin={setUser} />} />
+        <Route path="/login" element={user ? <Navigate to="/app" replace /> : <LoginPage onLogin={u => { prefetch('/classes'); setUser(u) }} />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/app/*" element={user ? <AppShell user={user} onLogout={logout} /> : <Navigate to="/login" replace />} />
         <Route path="*" element={<Navigate to={user ? '/app' : '/login'} replace />} />

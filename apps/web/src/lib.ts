@@ -82,14 +82,26 @@ export function todayIso() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
+/** Requests started early (e.g. /classes while /me is still checking the login), reused by useLoad
+ *  for 10 s so the page does not wait for one request after another. */
+const early = new Map<string, { p: Promise<unknown>; at: number }>()
+export function prefetch(path: string) {
+  const hit = early.get(path)
+  if (!hit || Date.now() - hit.at > 10_000) early.set(path, { p: api(path), at: Date.now() })
+}
+function startLoad<T>(path: string): Promise<T> {
+  const hit = early.get(path)
+  if (hit && Date.now() - hit.at <= 10_000) return hit.p as Promise<T>
+  return api<T>(path)
+}
+
 /** Loads JSON from the API. Results are tagged with their path, so "loading" is derived, not set in the effect. */
 export function useLoad<T>(path: string | null) {
-  // Results are tagged with their path, so "loading" is derived instead of set inside the effect.
   const [state, setState] = useState<{ path?: string; data?: T; error?: string }>({})
   useEffect(() => {
     if (!path) return
     let live = true
-    api<T>(path)
+    startLoad<T>(path)
       .then(data => live && setState({ path, data }))
       .catch(e => live && setState({ path, error: errorText(e, 'Could not load.') }))
     return () => { live = false }
