@@ -1,30 +1,52 @@
-// "Student · 1 Login" from Figma: blue hero, role tabs, fields, Forgot password, Sign in.
-// Owner decision: sign in with email (Figma shows register number). The role tab is checked
-// against the account, so a Mentor cannot sign in on the Student tab by mistake.
-import { ArrowLeft } from 'lucide-react'
-import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
+// Mobile sign in and forgot password, copied from the Apnaschool ONBOARDING FLOW (Figma node 2:15596):
+// "Android Compact - 41" (log in), "- 46" (enter your email), "- 50" (verify code), "- 54" (new password).
+// Only the look is copied. Left out on purpose: Google/Facebook/Apple sign in, Sign Up, the
+// organisation-account link (none of these exist here). Owner rule: the code lives 30 s, so the code
+// and the new password are on one screen instead of two.
+import { ChevronLeft, Eye, EyeOff, Lock, Mail } from 'lucide-react'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { api, errorText, roleLabel, setToken, type Role, type User } from './lib'
-import { Logo } from './shell'
-import { Button, Field, Input, Notice, Segmented } from './ui'
+import { api, cn, errorText, setToken, type User } from './lib'
 
 /** Must match OTP_TTL_SECONDS in apps/api/src/reset.rs. */
 const OTP_SECONDS = 30
 
-function AuthLayout({ children }: { children: ReactNode }) {
+/* Figma values: Manrope; text #212121; label 14/500; input 1 px #cccccc, radius 12, 46 high;
+ * button #0a66c2, radius 12, 46 high, 16/600 white; link #0a66c2. */
+const inputBox = 'flex h-[46px] items-center gap-2.5 rounded-[12px] border border-[#cccccc] bg-white px-4 focus-within:border-[#0a66c2] focus-within:ring-2 focus-within:ring-[#0a66c2]/20'
+const inputCls = 'h-full min-w-0 flex-1 bg-transparent text-[16px] text-[#212121] outline-none placeholder:text-[#94969a]'
+const primaryBtn = 'h-[46px] w-full cursor-pointer rounded-[12px] bg-[#0a66c2] text-[16px] font-semibold text-white hover:bg-[#0959a9] disabled:cursor-default disabled:opacity-60'
+
+function Page({ back, children }: { back?: string; children: ReactNode }) {
   return (
-    <div className="min-h-dvh bg-background lg:grid lg:grid-cols-2">
-      <header className="hero rounded-b-screen px-5 pt-[max(56px,env(safe-area-inset-top))] pb-10 lg:flex lg:flex-col lg:justify-center lg:rounded-none lg:px-16">
-        <div className="mx-auto w-full max-w-[480px]">
-          <Logo />
-          <span className="mt-5 grid size-16 place-items-center rounded-full bg-white text-h2 font-extrabold text-primary">OD</span>
-          <h1 className="mt-4 text-display font-extrabold text-balance">OD Management System</h1>
-          <p className="mt-3 text-[14px] leading-5 font-medium text-white/90">Online On-Duty (OD) request portal for students, mentors and Heads of Department.</p>
-        </div>
-      </header>
-      <main className="px-5 pt-7 pb-10 lg:flex lg:items-center lg:justify-center lg:px-16">
-        <div className="mx-auto w-full max-w-[420px]">{children}</div>
-      </main>
+    <div className="font-manrope min-h-dvh bg-white px-4 pt-[max(16px,env(safe-area-inset-top))] pb-8 text-[#212121]">
+      <div className="mx-auto max-w-[420px]">
+        {back ? (
+          <Link to={back} aria-label="Back" className="-ml-2 grid size-10 place-items-center rounded-full hover:bg-[#f5f5f5]"><ChevronLeft className="size-6" strokeWidth={1.6} /></Link>
+        ) : <div className="h-10" />}
+        {children}
+      </div>
+    </div>
+  )
+}
+
+function Label({ htmlFor, children }: { htmlFor: string; children: ReactNode }) {
+  return <label htmlFor={htmlFor} className="mb-2 block text-[14px] font-medium">{children}</label>
+}
+
+function ErrorText({ children }: { children: ReactNode }) {
+  return <p role="alert" className="rounded-[12px] bg-[#fdecec] px-4 py-3 text-[14px] font-medium text-[#b3261e]">{children}</p>
+}
+
+function PasswordInput({ id, value, onChange, placeholder, autoComplete }: { id: string; value: string; onChange: (v: string) => void; placeholder?: string; autoComplete: string }) {
+  const [show, setShow] = useState(false)
+  return (
+    <div className={inputBox}>
+      <Lock className="size-[18px] shrink-0 text-[#94969a]" strokeWidth={1.6} />
+      <input id={id} type={show ? 'text' : 'password'} autoComplete={autoComplete} placeholder={placeholder} className={inputCls} value={value} onChange={e => onChange(e.target.value)} />
+      <button type="button" className="grid size-8 cursor-pointer place-items-center text-[#5f6368]" aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show} onClick={() => setShow(v => !v)}>
+        {show ? <Eye className="size-[18px]" strokeWidth={1.6} /> : <EyeOff className="size-[18px]" strokeWidth={1.6} />}
+      </button>
     </div>
   )
 }
@@ -33,10 +55,8 @@ export function LoginPage({ onLogin }: { onLogin: (u: User) => void }) {
   const id = useId()
   const navigate = useNavigate()
   const resetDone = (useLocation().state as { reset?: boolean } | null)?.reset
-  const [role, setRole] = useState<Role>('student')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [show, setShow] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
 
@@ -47,48 +67,70 @@ export function LoginPage({ onLogin }: { onLogin: (u: User) => void }) {
     setError('')
     try {
       const res = await api<{ token: string; user: User }>('/auth/login', { body: { email: email.trim(), password } })
-      if (res.user.role !== role) {
-        // End the session the server just created, then explain which tab to use.
-        await fetch('/api/auth/logout', { method: 'POST', headers: { Authorization: `Bearer ${res.token}` } }).catch(() => {})
-        setError(`This is a ${roleLabel(res.user.role)} account. Choose the ${roleLabel(res.user.role)} tab and sign in again.`)
-        return
-      }
       setToken(res.token)
       onLogin(res.user)
       navigate('/app')
     } catch (err) {
-      setError(errorText(err, 'Sign in failed.'))
+      setError(errorText(err, 'Log in failed.'))
     } finally {
       setPending(false)
     }
   }
 
   return (
-    <AuthLayout>
-      <h2 className="text-h2 font-extrabold">Sign in to continue</h2>
-      <form className="mt-4 flex flex-col gap-4" onSubmit={submit} noValidate aria-busy={pending}>
-        <Segmented<Role>
-          label="Sign in as"
-          value={role}
-          onChange={r => { setRole(r); setError('') }}
-          options={[{ value: 'student', label: 'Student' }, { value: 'mentor', label: 'Mentor' }, { value: 'hod', label: 'HOD' }]}
-        />
-        {resetDone && <Notice tone="success">Password changed. Sign in with the new password.</Notice>}
-        <Field label="Email address" htmlFor={`${id}-email`}>
-          <Input id={`${id}-email`} type="email" inputMode="email" autoComplete="username" placeholder="you@college.edu" value={email} onChange={e => setEmail(e.target.value)} readOnly={pending} />
-        </Field>
-        <Field label="Password" htmlFor={`${id}-pw`}>
-          <div className="relative">
-            <Input id={`${id}-pw`} type={show ? 'text' : 'password'} autoComplete="current-password" placeholder="Enter your password" className="pr-16" value={password} onChange={e => setPassword(e.target.value)} readOnly={pending} />
-            <button type="button" className="absolute inset-y-1.5 right-1.5 min-w-14 cursor-pointer rounded-[10px] text-small font-bold text-label hover:bg-muted" aria-pressed={show} onClick={() => setShow(v => !v)}>{show ? 'Hide' : 'Show'}</button>
-          </div>
-        </Field>
-        <Link to="/forgot-password" className="self-end text-body font-bold text-primary hover:underline">Forgot password?</Link>
-        {error && <Notice tone="error">{error}</Notice>}
-        <Button type="submit" size="lg" disabled={pending}>{pending ? 'Signing in…' : 'Sign in'}</Button>
-        <p className="text-center text-small font-medium text-label">Trouble signing in? Contact your department office.</p>
+    <Page>
+      <h1 className="mt-14 text-center text-[28px] leading-9 font-bold">Welcome back</h1>
+      <p className="mt-3 text-center text-[16px]">Log in to OD &amp; Attendance</p>
+      <form className="mt-12 flex flex-col" onSubmit={submit} noValidate aria-busy={pending}>
+        {resetDone && <p role="status" className="mb-5 rounded-[12px] bg-[#e8f5e9] px-4 py-3 text-[14px] font-medium text-[#1b5e20]">Password changed. Log in with the new password.</p>}
+        <Label htmlFor={`${id}-email`}>Email</Label>
+        <div className={inputBox}>
+          <Mail className="size-[18px] shrink-0 text-[#94969a]" strokeWidth={1.6} />
+          <input id={`${id}-email`} type="email" inputMode="email" autoComplete="username" placeholder="you@college.edu" className={inputCls} value={email} onChange={e => setEmail(e.target.value)} readOnly={pending} />
+        </div>
+        <div className="mt-5"><Label htmlFor={`${id}-pw`}>Password</Label></div>
+        <PasswordInput id={`${id}-pw`} value={password} onChange={setPassword} placeholder="Enter your password" autoComplete="current-password" />
+        <Link to="/forgot-password" className="mt-3 self-end text-[14px] font-medium text-[#0a66c2] hover:underline">Forgot password?</Link>
+        {error && <div className="mt-5"><ErrorText>{error}</ErrorText></div>}
+        <button type="submit" className={cn(primaryBtn, 'mt-10')} disabled={pending}>{pending ? 'Logging in…' : 'Log In'}</button>
       </form>
-    </AuthLayout>
+      <p className="mt-16 text-center text-[14px] text-[#4d4d4d]">No account? Ask your mentor or HOD.</p>
+    </Page>
+  )
+}
+
+/** Six boxes for the code, as in Figma "Verify Your Email". Paste fills all boxes. */
+function CodeBoxes({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const refs = useRef<(HTMLInputElement | null)[]>([])
+  const digits = value.padEnd(6, ' ').slice(0, 6).split('')
+  function set(i: number, d: string) {
+    const next = digits.slice()
+    next[i] = d || ' '
+    onChange(next.join('').trimEnd())
+  }
+  return (
+    <div className="flex justify-between gap-2" role="group" aria-label="6-digit code">
+      {digits.map((d, i) => (
+        <input
+          key={i}
+          ref={el => { refs.current[i] = el }}
+          inputMode="numeric"
+          autoComplete={i === 0 ? 'one-time-code' : 'off'}
+          aria-label={`Digit ${i + 1}`}
+          maxLength={1}
+          value={d.trim()}
+          className="h-[50px] w-[50px] min-w-0 rounded-[12px] border border-[#cccccc] text-center text-[24px] font-medium text-[#212121] outline-none focus:border-[#0a66c2] focus:ring-2 focus:ring-[#0a66c2]/20"
+          onChange={e => {
+            const v = e.target.value.replace(/\D/g, '')
+            if (v.length > 1) { onChange(v.slice(0, 6)); refs.current[Math.min(v.length, 6) - 1]?.focus(); return }
+            set(i, v)
+            if (v) refs.current[i + 1]?.focus()
+          }}
+          onKeyDown={e => { if (e.key === 'Backspace' && !d.trim()) refs.current[i - 1]?.focus() }}
+          onPaste={e => { const v = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6); if (v) { e.preventDefault(); onChange(v); refs.current[v.length - 1]?.focus() } }}
+        />
+      ))}
+    </div>
   )
 }
 
@@ -99,10 +141,8 @@ export function ForgotPasswordPage() {
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
   const [password, setPassword] = useState('')
-  const [confirm, setConfirm] = useState('')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
-  const [info, setInfo] = useState('')
   const [secondsLeft, setSecondsLeft] = useState(0)
 
   // Countdown matching the 30 s life of the code on the server.
@@ -118,8 +158,7 @@ export function ForgotPasswordPage() {
     setPending(true)
     setError('')
     try {
-      const res = await api<{ message: string }>('/auth/forgot-password', { body: { email: email.trim() } })
-      setInfo(res.message)
+      await api('/auth/forgot-password', { body: { email: email.trim() } })
       setStep('code')
       setCode('')
       setSecondsLeft(OTP_SECONDS)
@@ -132,13 +171,12 @@ export function ForgotPasswordPage() {
 
   async function reset(e: FormEvent) {
     e.preventDefault()
-    if (!/^\d{6}$/.test(code.trim())) return setError('Enter the 6-digit code from the email.')
+    if (!/^\d{6}$/.test(code)) return setError('Enter the 6-digit code from the email.')
     if (password.length < 8) return setError('The new password must be at least 8 characters.')
-    if (password !== confirm) return setError('The two passwords do not match.')
     setPending(true)
     setError('')
     try {
-      await api('/auth/reset-password', { body: { email: email.trim(), code: code.trim(), new_password: password } })
+      await api('/auth/reset-password', { body: { email: email.trim(), code, new_password: password } })
       setToken(null)
       navigate('/login', { state: { reset: true } })
     } catch (err) {
@@ -148,46 +186,45 @@ export function ForgotPasswordPage() {
     }
   }
 
+  if (step === 'email') {
+    return (
+      <Page back="/login">
+        <h1 className="mt-6 text-[28px] leading-9 font-bold">Enter Your Email</h1>
+        <p className="mt-1 text-[16px] text-[#4d4d4d]">Enter your email address and we’ll send you a code to reset your password. The code is valid for 30 seconds.</p>
+        <form className="mt-8 flex flex-col" onSubmit={sendCode} noValidate>
+          <Label htmlFor={`${id}-email`}>Email</Label>
+          <div className={inputBox}>
+            <Mail className="size-[18px] shrink-0 text-[#94969a]" strokeWidth={1.6} />
+            <input id={`${id}-email`} type="email" inputMode="email" autoComplete="username" placeholder="you@college.edu" className={inputCls} value={email} onChange={e => setEmail(e.target.value)} />
+          </div>
+          {error && <div className="mt-5"><ErrorText>{error}</ErrorText></div>}
+          <button type="submit" className={cn(primaryBtn, 'mt-10')} disabled={pending}>{pending ? 'Sending…' : 'Send Code'}</button>
+        </form>
+      </Page>
+    )
+  }
+
   return (
-    <AuthLayout>
-      <h2 className="text-h2 font-extrabold">Reset your password</h2>
-      <p className="mt-2 text-body font-medium text-label">
-        {step === 'email' ? 'We will email you a 6-digit code. It is valid for 30 seconds.' : `Enter the code sent to ${email}.`}
-      </p>
-      {step === 'email' ? (
-        <form className="mt-5 flex flex-col gap-4" onSubmit={sendCode} noValidate>
-          <Field label="Email address" htmlFor={`${id}-email`}>
-            <Input id={`${id}-email`} type="email" inputMode="email" autoComplete="username" placeholder="you@college.edu" value={email} onChange={e => setEmail(e.target.value)} />
-          </Field>
-          {error && <Notice tone="error">{error}</Notice>}
-          <Button type="submit" size="lg" disabled={pending}>{pending ? 'Sending…' : 'Send code'}</Button>
-        </form>
-      ) : (
-        <form className="mt-5 flex flex-col gap-4" onSubmit={reset} noValidate>
-          {info && <Notice>{info}</Notice>}
-          <Field
-            label="6-digit code"
-            htmlFor={`${id}-code`}
-            aside={<span className={secondsLeft > 0 ? 'text-small font-bold tabular-nums text-label' : 'text-small font-bold text-danger'} aria-live="polite">{secondsLeft > 0 ? `Expires in ${secondsLeft}s` : 'Code expired'}</span>}
-          >
-            <Input id={`${id}-code`} inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="000000" className="text-center text-[20px] font-bold tracking-[0.5em] tabular-nums" value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} />
-          </Field>
-          <Field label="New password" htmlFor={`${id}-pw`}>
-            <Input id={`${id}-pw`} type="password" autoComplete="new-password" placeholder="At least 8 characters" value={password} onChange={e => setPassword(e.target.value)} />
-          </Field>
-          <Field label="Confirm new password" htmlFor={`${id}-pw2`}>
-            <Input id={`${id}-pw2`} type="password" autoComplete="new-password" value={confirm} onChange={e => setConfirm(e.target.value)} />
-          </Field>
-          {error && <Notice tone="error">{error}</Notice>}
-          <Button type="submit" size="lg" disabled={pending || secondsLeft <= 0}>{pending ? 'Saving…' : 'Change password'}</Button>
-          <Button type="button" variant="outline" size="lg" disabled={pending || secondsLeft > 0} onClick={() => sendCode()}>
-            {secondsLeft > 0 ? `Send a new code in ${secondsLeft}s` : 'Send a new code'}
-          </Button>
-        </form>
-      )}
-      <Link to="/login" className="mt-6 flex items-center justify-center gap-2 text-body font-bold text-primary hover:underline">
-        <ArrowLeft className="size-4" />Back to sign in
-      </Link>
-    </AuthLayout>
+    <Page back="/login">
+      <h1 className="mt-6 text-[28px] leading-9 font-bold">Verify Your Email</h1>
+      <p className="mt-1 text-[16px] text-[#4d4d4d]">If an account exists, we’ve sent a 6-digit code to {email}</p>
+      <form className="mt-8 flex flex-col" onSubmit={reset} noValidate>
+        <CodeBoxes value={code} onChange={v => { setCode(v); setError('') }} />
+        <p className={cn('mt-4 text-center text-[14px]', secondsLeft > 0 ? 'text-[#4d4d4d]' : 'font-semibold text-[#b3261e]')} aria-live="polite">
+          {secondsLeft > 0 ? `Enter the code within ${secondsLeft} s` : 'The code has expired. Send a new one.'}
+        </p>
+        <div className="mt-8"><Label htmlFor={`${id}-pw`}>New Password</Label></div>
+        <PasswordInput id={`${id}-pw`} value={password} onChange={setPassword} placeholder="New password" autoComplete="new-password" />
+        <p className="mt-2 text-[14px] text-[#94969a]">At least 8 characters</p>
+        {error && <div className="mt-5"><ErrorText>{error}</ErrorText></div>}
+        <button type="submit" className={cn(primaryBtn, 'mt-8')} disabled={pending || secondsLeft <= 0}>{pending ? 'Saving…' : 'Reset Password'}</button>
+        <p className="mt-4 text-center text-[14px] text-[#4d4d4d]">
+          Didn’t receive the code?{' '}
+          <button type="button" className="cursor-pointer font-semibold text-[#0a66c2] underline disabled:cursor-default disabled:text-[#94969a] disabled:no-underline" disabled={pending || secondsLeft > 0} onClick={() => sendCode()}>
+            {secondsLeft > 0 ? `RESEND in ${secondsLeft} s` : 'RESEND'}
+          </button>
+        </p>
+      </form>
+    </Page>
   )
 }
