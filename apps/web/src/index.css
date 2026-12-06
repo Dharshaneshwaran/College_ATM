@@ -16,6 +16,7 @@
 @import '@fontsource-variable/inter';
 @import '@fontsource-variable/manrope';
 @import '@fontsource-variable/plus-jakarta-sans';
+@import '@fontsource-variable/lexend-deca';
 @import 'tailwindcss';
 
 :root {
@@ -51,6 +52,8 @@
   --font-sans: 'Inter Variable', Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   /* Apnaschool onboarding screens (mobile sign in / forgot password) */
   --font-jakarta: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  /* Teacher "Mark Attendance" screen: date chips and student rows */
+  --font-lexend: 'Lexend Deca Variable', 'Lexend Deca', ui-sans-serif, system-ui, sans-serif;
   --font-manrope: 'Manrope Variable', Manrope, ui-sans-serif, system-ui, sans-serif;
 
   --color-background: var(--background);

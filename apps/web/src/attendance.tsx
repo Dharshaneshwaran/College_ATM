@@ -1,18 +1,19 @@
 // Attendance screens. Figma has none, so these are built only from the Figma components
 // (Hero, Stat Card, Section Card, buttons, Bottom Nav) to match the OD screens.
-import { useMemo, useState } from 'react'
+import { CalendarDays, Check, ChevronDown, Clock, X } from 'lucide-react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   api, cn, countMarks, errorText, fmtDate, hhmm, isoDay, todayIso, useLoad,
   type MyRecord, type RecordView, type Status, type Student, type Timetable,
 } from './lib'
 import { useSession } from './session'
 import { Hero, Screen } from './shell'
-import { Avatar, Button, Card, EmptyState, Field, Input, Notice, SectionCard, Skeleton, StatCard } from './ui'
+import { EmptyState, Notice, SectionCard, Skeleton, StatCard } from './ui'
 
-const STATUS_STYLE: Record<Status, { label: string; short: string; on: string; chip: string }> = {
-  present: { label: 'Present', short: 'P', on: 'bg-success text-white', chip: 'bg-success-soft text-success' },
-  absent: { label: 'Absent', short: 'A', on: 'bg-danger-solid text-white', chip: 'bg-danger-soft text-danger' },
-  od: { label: 'OD', short: 'OD', on: 'bg-primary text-white', chip: 'bg-primary-soft text-primary-ink' },
+const STATUS_STYLE: Record<Status, { label: string; chip: string }> = {
+  present: { label: 'Present', chip: 'bg-success-soft text-success' },
+  absent: { label: 'Absent', chip: 'bg-danger-soft text-danger' },
+  od: { label: 'OD', chip: 'bg-primary-soft text-primary-ink' },
 }
 const CHOICES: Status[] = ['present', 'absent', 'od']
 
@@ -66,7 +67,76 @@ function MyAttendance() {
   )
 }
 
-/* ---------------- Mentor / HOD: mark one period ---------------- */
+/* ---------------- Mentor / HOD: mark one period ----------------
+ * Look copied from the Apnaschool teacher "Mark Attendance" screen (Figma 2:4520):
+ *   date chips 64x84, r15, white with 0 4 32 rgba(0,0,0,.04), selected #146ec7; Lexend Deca
+ *   (month 11, day 19/600, weekday 11); a #f2faff r16 box with a 14 px #777 label and a white
+ *   field (used here for the period, since this app has one class); student rows r18.8 with
+ *   0 5 40 rgba(0,0,0,.04), name 13.8 #6e6a7c, a blue clock line; small #e8faff r6.6 status chips,
+ *   the chosen one white with a coloured 1 px ring (#009e65 present, #ff0000 absent); and the
+ *   #0e69c4 r6 57 px "MARK ALL PRESENT" button (Inter 700 12.4, upper case).
+ * Changes, on purpose: the third status is OD (Late / Half day are not decided, O-4); chips are
+ * 24 px high instead of 20 so they meet the 24 px touch-target minimum (WCAG 2.2, 2.5.8); the
+ * row checkbox only shows whether the student is marked; a Save button is added, because marks
+ * are saved only when the user says so. */
+
+const CHIP: Record<Status, { label: string; ring: string; icon: ReactNode }> = {
+  present: { label: 'Present', ring: 'ring-[#009e65]', icon: <Check className="size-3.5 text-[#009e65]" strokeWidth={3} /> },
+  absent: { label: 'Absent', ring: 'ring-[#ff0000]', icon: <X className="size-3.5 text-[#e00000]" strokeWidth={3} /> },
+  od: { label: 'OD', ring: 'ring-[#0a66c2]', icon: <span className="text-[10px] leading-none font-bold text-primary-ink">OD</span> },
+}
+
+function shiftDate(iso: string, days: number) {
+  const d = new Date(`${iso}T00:00:00`)
+  d.setDate(d.getDate() + days)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+
+/** Five date chips with the chosen date in the middle, plus a calendar button for any other date. */
+function DateChips({ value, min, onChange }: { value: string; min: string; onChange: (d: string) => void }) {
+  const picker = useRef<HTMLInputElement>(null)
+  const days = [-2, -1, 0, 1, 2].map(n => shiftDate(value, n))
+  return (
+    <div className="font-lexend">
+    <div className="flex items-center gap-3" role="radiogroup" aria-label="Date">
+      {days.map(d => {
+        const date = new Date(`${d}T00:00:00`)
+        const on = d === value
+        return (
+          <button
+            key={d}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            aria-label={fmtDate(d)}
+            disabled={d < min}
+            onClick={() => onChange(d)}
+            className={cn('flex h-[84px] min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-[15px] disabled:cursor-default disabled:opacity-40', on ? 'bg-[#146ec7] text-white' : 'bg-white text-[#24252c] shadow-[0_4px_32px_rgba(0,0,0,0.04)] ring-1 ring-black/5')}
+          >
+            <span className="text-[11px] leading-[14px]">{MON[date.getMonth()]}</span>
+            <span className="text-[19px] leading-6 font-semibold">{date.getDate()}</span>
+            <span className="text-[11px] leading-[14px]">{WD[date.getDay()]}</span>
+          </button>
+        )
+      })}
+    </div>
+      <label className="relative mt-2 ml-auto flex w-fit cursor-pointer items-center gap-1.5 rounded-[8px] px-2 py-1 text-[12px] font-medium text-primary hover:bg-[#f2faff]">
+        <CalendarDays className="size-4" />Other date
+        <input
+          ref={picker}
+          type="date"
+          min={min}
+          value={value}
+          onChange={e => e.target.value && onChange(e.target.value)}
+          onClick={() => picker.current?.showPicker?.()}
+          className="absolute inset-0 cursor-pointer opacity-0"
+        />
+      </label>
+    </div>
+  )
+}
 
 function MarkAttendance() {
   const { cls } = useSession()
@@ -87,34 +157,29 @@ function MarkAttendance() {
   const current = slots.find(p => p.period_no === period) ?? slots[0]
 
   return (
-    <Screen hero={<Hero title="Mark attendance" subtitle={`${cls.branch_section} · ${cls.academic_year}`} />}>
-      <SectionCard title="Date & period">
-        <Field label="Date" htmlFor="att-date">
-          <Input id="att-date" type="date" min={cls.effective_from} value={date} onChange={e => { if (e.target.value) { setDate(e.target.value); setPeriod(null) } }} />
-        </Field>
-        <p className="mt-4 mb-2 text-small font-semibold text-label">Period</p>
-        {tt.loading && <Skeleton className="h-16" />}
-        {tt.data && slots.length === 0 && <p className="text-body font-medium text-muted-foreground">No periods on the timetable for {fmtDate(date)}.</p>}
-        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="radiogroup" aria-label="Period">
-          {slots.map(p => {
-            const active = current?.period_no === p.period_no
-            const marked = records.data?.some(r => r.period_no === p.period_no)
-            return (
-              <button
-                key={p.period_no}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                onClick={() => setPeriod(p.period_no)}
-                className={cn('min-w-[104px] shrink-0 cursor-pointer rounded-input border-[1.5px] px-3 py-2 text-left', active ? 'border-primary bg-primary text-white' : 'border-border bg-card hover:border-primary/40')}
-              >
-                <span className="block text-body font-bold">P{p.period_no} · {p.subject}</span>
-                <span className={cn('block text-caption font-medium', active ? 'text-white/90' : 'text-muted-foreground')}>{hhmm(p.start_time)}–{hhmm(p.end_time)}{marked ? ' · marked' : ''}</span>
-              </button>
-            )
-          })}
-        </div>
-      </SectionCard>
+    <Screen hero={<Hero back="/app" title="Mark Attendance" subtitle={`${cls.branch_section} · ${cls.academic_year}`} />}>
+      <DateChips value={date} min={cls.effective_from} onChange={d => { setDate(d); setPeriod(null) }} />
+      <div className="rounded-[16px] bg-[#f2faff] p-3 shadow-[inset_0_-1.2px_1.2px_rgba(150,161,172,0.12)]">
+        <label htmlFor="att-period" className="block text-[14px] leading-5 text-[#777777]">Select Period</label>
+        {tt.loading ? <Skeleton className="mt-2 h-11" /> : slots.length === 0 ? (
+          <p className="mt-2 rounded-[8px] bg-white px-4 py-3 text-[15px] text-[#242426]">No periods on {fmtDate(date)}</p>
+        ) : (
+          <div className="relative mt-2">
+            <select
+              id="att-period"
+              value={current?.period_no}
+              onChange={e => setPeriod(Number(e.target.value))}
+              className="h-11 w-full cursor-pointer appearance-none rounded-[8px] bg-white pr-10 pl-4 text-[16px] text-[#242426] outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+            >
+              {slots.map(p => {
+                const marked = records.data?.some(r => r.period_no === p.period_no)
+                return <option key={p.period_no} value={p.period_no}>{marked ? '✓ ' : ''}P{p.period_no} · {p.subject} · {hhmm(p.start_time)}–{hhmm(p.end_time)}</option>
+              })}
+            </select>
+            <ChevronDown className="pointer-events-none absolute top-1/2 right-3 size-5 -translate-y-1/2 text-[#242426]" />
+          </div>
+        )}
+      </div>
       {(students.loading || records.loading) && <Skeleton className="h-48" />}
       {(students.error || records.error) && <Notice tone="error">{students.error ?? records.error}</Notice>}
       {students.data && records.data && current && (
@@ -123,7 +188,7 @@ function MarkAttendance() {
           classId={cls.id}
           date={date}
           periodNo={current.period_no}
-          title={`Period ${current.period_no} · ${current.subject}`}
+          time={hhmm(current.start_time)}
           students={students.data}
           saved={new Map(records.data.filter(r => r.period_no === current.period_no).map(r => [r.student_id, r.status]))}
           onSaved={() => setReload(n => n + 1)}
@@ -133,8 +198,14 @@ function MarkAttendance() {
   )
 }
 
-function Sheet({ classId, date, periodNo, title, students, saved, onSaved }: {
-  classId: number; date: string; periodNo: number; title: string; students: Student[]; saved: Map<number, Status>; onSaved: () => void
+/** "09:05" -> "09:05 AM" (teacher row time format). */
+function ampm(t: string) {
+  const [h, m] = t.split(':').map(Number)
+  return `${String(((h + 11) % 12) + 1).padStart(2, '0')}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
+}
+
+function Sheet({ classId, date, periodNo, time, students, saved, onSaved }: {
+  classId: number; date: string; periodNo: number; time: string; students: Student[]; saved: Map<number, Status>; onSaved: () => void
 }) {
   const [draft, setDraft] = useState(() => new Map(saved))
   const [pending, setPending] = useState(false)
@@ -165,62 +236,61 @@ function Sheet({ classId, date, periodNo, title, students, saved, onSaved }: {
 
   return (
     <>
-      <Card className="p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-title font-bold">{title}</h2>
-            <p className="mt-0.5 text-small font-medium text-muted-foreground" aria-live="polite">
-              {count('present')} present · {count('absent')} absent · {count('od')} OD · {unmarked} not marked
-            </p>
-          </div>
-          <label className="flex cursor-pointer items-center gap-2 rounded-input border-[1.5px] border-border px-3 py-2 text-body font-bold">
-            <input
-              type="checkbox"
-              className="size-4 cursor-pointer accent-[#047857]"
-              checked={allPresent}
-              disabled={pending}
-              onChange={e => { setNotice(''); setDraft(e.target.checked ? new Map(students.map(s => [s.id, 'present' as Status])) : new Map(saved)) }}
-            />
-            Select all present
-          </label>
-        </div>
-      </Card>
-      <ul className="grid gap-3 md:grid-cols-2">
-        {students.map(s => (
-          <li key={s.id}>
-            <Card className="flex items-center gap-3 p-3.5">
-              <Avatar name={s.full_name} role="student" size={40} />
+      <p className="text-[12px] text-[#666666]" aria-live="polite">
+        {count('present')} present · {count('absent')} absent · {count('od')} OD · {unmarked} not marked
+      </p>
+      <ul className="font-lexend grid gap-3">
+        {students.map(s => {
+          const v = draft.get(s.id)
+          return (
+            <li key={s.id} className="flex items-center gap-2 rounded-[18.8px] bg-white p-1.5 pr-2 shadow-[0_5px_40px_rgba(0,0,0,0.04)] ring-1 ring-black/[0.03]">
+              <span className="grid size-5 shrink-0 place-items-center rounded-[6.6px] bg-[#e8faff] text-[10px] text-[#5f33e1]" aria-hidden>{v ? '✓' : ''}</span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-title font-bold">{s.full_name}</p>
-                <p className="truncate text-small font-medium text-muted-foreground">{s.email}</p>
+                <p className="truncate text-[13.8px] leading-[17px] text-[#6e6a7c]">{s.full_name}</p>
+                <p className="mt-1.5 flex items-center gap-1 text-[8.5px] leading-[11px] font-medium text-primary">
+                  <Clock className="size-[11px] fill-primary text-white" />{ampm(time)}
+                </p>
               </div>
-              <div role="radiogroup" aria-label={`Attendance of ${s.full_name}`} className="flex shrink-0 gap-1 rounded-input bg-muted p-1">
+              <div role="radiogroup" aria-label={`Attendance of ${s.full_name}`} className="flex shrink-0 gap-1.5">
                 {CHOICES.map(c => (
                   <button
                     key={c}
                     type="button"
                     role="radio"
-                    aria-checked={draft.get(s.id) === c}
-                    aria-label={STATUS_STYLE[c].label}
-                    title={STATUS_STYLE[c].label}
+                    aria-checked={v === c}
+                    aria-label={CHIP[c].label}
+                    title={CHIP[c].label}
                     disabled={pending}
                     onClick={() => { setNotice(''); setDraft(d => new Map(d).set(s.id, c)) }}
-                    className={cn('h-9 min-w-10 cursor-pointer rounded-[10px] px-2 text-small font-extrabold transition-colors', draft.get(s.id) === c ? STATUS_STYLE[c].on : 'text-label hover:bg-card')}
+                    className={cn('grid h-6 w-[30px] cursor-pointer place-items-center rounded-[6.6px]', v === c ? cn('bg-white ring-1', CHIP[c].ring) : 'bg-[#e8faff]')}
                   >
-                    {STATUS_STYLE[c].short}
+                    {CHIP[c].icon}
                   </button>
                 ))}
               </div>
-            </Card>
-          </li>
-        ))}
+            </li>
+          )
+        })}
       </ul>
-      <p className="text-small font-medium text-label">P = Present · A = Absent · OD = On duty (counted as present)</p>
+      <p className="text-[12px] text-label">✓ Present · ✕ Absent · OD On duty (counted as present)</p>
       {error && <Notice tone="error">{error}</Notice>}
       {notice && <Notice tone="success">{notice}</Notice>}
-      <Button size="lg" disabled={pending || changed.length === 0} onClick={save}>
+      <button
+        type="button"
+        disabled={pending || allPresent}
+        onClick={() => { setNotice(''); setDraft(new Map(students.map(s => [s.id, 'present' as Status]))) }}
+        className="h-[57px] w-full cursor-pointer rounded-[6px] border-2 border-[#0e69c4] bg-white text-[12.4px] font-bold tracking-wide text-[#0e69c4] uppercase hover:bg-[#f2faff] disabled:cursor-default disabled:opacity-50"
+      >
+        Mark all present
+      </button>
+      <button
+        type="button"
+        disabled={pending || changed.length === 0}
+        onClick={save}
+        className="h-[57px] w-full cursor-pointer rounded-[6px] bg-[#0e69c4] text-[12.4px] font-bold tracking-wide text-white uppercase hover:bg-[#0b5aa8] disabled:cursor-default disabled:opacity-50"
+      >
         {pending ? 'Saving…' : changed.length ? `Save attendance (${changed.length})` : 'No changes to save'}
-      </Button>
+      </button>
     </>
   )
 }
