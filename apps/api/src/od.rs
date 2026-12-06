@@ -109,6 +109,8 @@ pub fn is_drive_link(url: &str) -> bool {
 #[derive(Deserialize)]
 pub struct NewOd {
     pub event_title: String,
+    /// No longer on the form (owner, 2026-12-06); kept for older requests.
+    #[serde(default)]
     pub event_type: String,
     pub venue: String,
     pub from_date: NaiveDate,
@@ -121,8 +123,7 @@ pub struct NewOd {
 
 pub fn validate_new(r: &NewOd) -> Result<(), AppError> {
     for (name, value, max) in [
-        ("event title", &r.event_title, 200),
-        ("event type", &r.event_type, 100),
+        ("subject", &r.event_title, 200),
         ("venue", &r.venue, 200),
         ("reason", &r.reason, 2000),
     ] {
@@ -133,6 +134,9 @@ pub fn validate_new(r: &NewOd) -> Result<(), AppError> {
         if n > max {
             return Err(bad(format!("{name} is too long (max {max} characters)")));
         }
+    }
+    if r.event_type.trim().chars().count() > 100 {
+        return Err(bad("event type is too long (max 100 characters)"));
     }
     if r.to_date < r.from_date {
         return Err(bad("the to date is before the from date"));

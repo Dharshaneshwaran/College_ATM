@@ -80,7 +80,7 @@ function OdList({ user, reload, onOpen, onNew }: { user: User; reload: number; o
                 <tr key={r.id} className="cursor-pointer border-b border-border last:border-0 hover:bg-[#fafafa]" onClick={() => onOpen(r.id)}>
                   <td className="px-4 py-2.5"><button type="button" className="cursor-pointer font-medium tabular-nums hover:underline" onClick={() => onOpen(r.id)}>{r.request_code}</button></td>
                   {reviewer && <td className="px-4 py-2.5"><span className="block font-medium">{r.student_name}</span><span className="block text-xs text-muted-foreground">{r.student_email}</span></td>}
-                  <td className="px-4 py-2.5"><span className="block font-medium">{r.event_title}</span><span className="block text-xs text-muted-foreground">{r.event_type} · {r.venue}</span></td>
+                  <td className="px-4 py-2.5"><span className="block font-medium">{r.event_title}</span><span className="block text-xs text-muted-foreground">{[r.event_type, r.venue].filter(Boolean).join(' · ')}</span></td>
                   <td className="px-4 py-2.5 tabular-nums">{dates(r)}</td>
                   <td className="px-4 py-2.5 tabular-nums">P{r.period_from}–P{r.period_to}</td>
                   <td className="px-4 py-2.5"><StatusBadge status={r.status} /></td>
@@ -102,7 +102,7 @@ function NewOdForm({ cls, onBack, onCreated }: { cls: ClassInfo; onBack: () => v
   const tt = useLoad<Timetable>(`/classes/${cls.id}/timetable`)
   const periods = tt.data?.periods ?? []
   const start = todayIso() < cls.effective_from ? cls.effective_from : todayIso()
-  const [f, setF] = useState({ event_title: '', event_type: '', venue: '', from_date: start, to_date: start, period_from: 1, period_to: 0, reason: '', proof_url: '' })
+  const [f, setF] = useState({ event_title: '', venue: '', from_date: start, to_date: start, period_from: 1, period_to: 0, reason: '', proof_url: '' })
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const last = periods.at(-1)?.period_no ?? 1
@@ -113,7 +113,7 @@ function NewOdForm({ cls, onBack, onCreated }: { cls: ClassInfo; onBack: () => v
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    if (!f.event_title.trim() || !f.event_type.trim() || !f.venue.trim() || !f.reason.trim()) return setError('Fill in every field.')
+    if (!f.event_title.trim() || !f.venue.trim() || !f.reason.trim()) return setError('Fill in the subject, venue and reason.')
     if (f.to_date < f.from_date) return setError('The to date is before the from date.')
     if (periodTo < f.period_from) return setError('The last period is before the first period.')
     if (!DRIVE_LINK.test(f.proof_url.trim())) return setError('Paste a Google Drive link (https://drive.google.com/...). Set sharing to “Anyone with the link”.')
@@ -136,8 +136,7 @@ function NewOdForm({ cls, onBack, onCreated }: { cls: ClassInfo; onBack: () => v
       <PageHeader title="New OD request" subtitle="Route: Student → Mentor → HOD" actions={<Button variant="outline" onClick={onBack}><ArrowLeft />Back</Button>} />
       <Card className="max-w-3xl p-5 sm:p-6">
         <form className="grid gap-5 sm:grid-cols-2" onSubmit={submit} noValidate aria-busy={pending}>
-          <div className="sm:col-span-2"><Field label="Event title" htmlFor={`${id}-t`}><Input id={`${id}-t`} value={f.event_title} onChange={set('event_title')} placeholder="e.g. National Symposium on AI" /></Field></div>
-          <Field label="Event type" htmlFor={`${id}-ty`}><Input id={`${id}-ty`} value={f.event_type} onChange={set('event_type')} placeholder="e.g. Paper presentation, Hackathon" /></Field>
+          <div className="sm:col-span-2"><Field label="Subject" htmlFor={`${id}-t`}><Input id={`${id}-t`} value={f.event_title} onChange={set('event_title')} placeholder="e.g. National Symposium on AI" /></Field></div>
           <Field label="Venue" htmlFor={`${id}-v`}><Input id={`${id}-v`} value={f.venue} onChange={set('venue')} placeholder="College / place" /></Field>
           <Field label="From date" htmlFor={`${id}-fd`}><Input id={`${id}-fd`} type="date" min={cls.effective_from} value={f.from_date} onChange={set('from_date')} /></Field>
           <Field label="To date" htmlFor={`${id}-td`}><Input id={`${id}-td`} type="date" min={f.from_date} value={f.to_date} onChange={set('to_date')} /></Field>
@@ -152,7 +151,7 @@ function NewOdForm({ cls, onBack, onCreated }: { cls: ClassInfo; onBack: () => v
           </div>
           {error && <div className="sm:col-span-2"><Notice tone="error">{error}</Notice></div>}
           <div className="flex gap-2 sm:col-span-2">
-            <Button type="submit" size="lg" disabled={pending || periods.length === 0}>{pending ? 'Submitting…' : 'Submit request'}</Button>
+            <Button type="submit" size="lg" disabled={pending || periods.length === 0}>{pending ? 'Applying…' : 'Apply'}</Button>
             <Button type="button" size="lg" variant="outline" onClick={onBack}>Cancel</Button>
           </div>
         </form>
@@ -236,7 +235,7 @@ function OdDetail({ id, user, reload, onBack, onChanged }: { id: number; user: U
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-lg font-semibold">{r.event_title}</h2>
-                <p className="text-sm text-muted-foreground">{r.event_type} · {r.venue}</p>
+                <p className="text-sm text-muted-foreground">{[r.event_type, r.venue].filter(Boolean).join(' · ')}</p>
               </div>
               <StatusBadge status={r.status} />
             </div>

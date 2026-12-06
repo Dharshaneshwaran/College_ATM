@@ -51,7 +51,7 @@ function RequestList({ list, empty, action }: { list: OdRequest[]; empty: string
         <RequestCard
           key={r.id}
           title={action === 'View' ? r.event_title : r.student_name}
-          meta={action === 'View' ? `${r.event_type} · ${r.venue}` : `${r.event_title} · ${r.venue}`}
+          meta={action === 'View' ? [r.event_type, r.venue].filter(Boolean).join(' · ') : `${r.event_title} · ${r.venue}`}
           status={r.status}
           dates={fmtRange(r.from_date, r.to_date)}
           actionLabel={action}

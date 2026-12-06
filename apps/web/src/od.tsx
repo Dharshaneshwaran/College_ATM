@@ -52,7 +52,7 @@ export function OdListPage() {
           <RequestCard
             key={r.id}
             title={reviewer ? r.student_name : r.event_title}
-            meta={reviewer ? `${r.event_title} · ${r.venue}` : `${r.event_type} · ${r.venue}`}
+            meta={reviewer ? `${r.event_title} · ${r.venue}` : [r.event_type, r.venue].filter(Boolean).join(' · ')}
             status={r.status}
             dates={fmtRange(r.from_date, r.to_date)}
             actionLabel={reviewer && r.status === waiting ? 'Review' : 'View'}
@@ -74,7 +74,7 @@ export function NewOdPage() {
   const periods = tt.data?.periods ?? []
   const last = periods.at(-1)?.period_no ?? 1
   const start = todayIso() < cls.effective_from ? cls.effective_from : todayIso()
-  const [f, setF] = useState({ event_title: '', event_type: '', venue: '', from_date: start, to_date: start, period_from: 1, period_to: 0, reason: '', proof_url: '' })
+  const [f, setF] = useState({ event_title: '', venue: '', from_date: start, to_date: start, period_from: 1, period_to: 0, reason: '', proof_url: '' })
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const periodTo = f.period_to || last
@@ -84,7 +84,7 @@ export function NewOdPage() {
 
   async function submit(e?: FormEvent) {
     e?.preventDefault()
-    if (!f.event_title.trim() || !f.event_type.trim() || !f.venue.trim() || !f.reason.trim()) return setError('Fill in every field.')
+    if (!f.event_title.trim() || !f.venue.trim() || !f.reason.trim()) return setError('Fill in the subject, venue and reason.')
     if (f.to_date < f.from_date) return setError('The to date is before the from date.')
     if (periodTo < f.period_from) return setError('The last period is before the first period.')
     if (!DRIVE_LINK.test(f.proof_url.trim())) return setError('Paste a Google Drive link (https://drive.google.com/…).')
@@ -105,7 +105,7 @@ export function NewOdPage() {
   return (
     <Screen
       hero={<Hero back="/app/od" title="New OD Request" subtitle="Submit your On-Duty request for approval" />}
-      bar={<Button size="lg" className="flex-1" disabled={pending || periods.length === 0} onClick={() => submit()}>{pending ? 'Submitting…' : 'Submit request'}</Button>}
+      bar={<Button size="lg" className="flex-1" disabled={pending || periods.length === 0} onClick={() => submit()}>{pending ? 'Applying…' : 'Apply'}</Button>}
     >
       <form className="flex flex-col gap-4" onSubmit={submit} noValidate aria-busy={pending}>
         <SectionCard title="Your details">
@@ -116,10 +116,9 @@ export function NewOdPage() {
           </dl>
         </SectionCard>
 
-        <SectionCard title="Event details">
+        <SectionCard title="OD details">
           <div className="grid gap-4">
-            <Field label="Event / purpose" htmlFor={`${id}-t`}><Input id={`${id}-t`} value={f.event_title} onChange={set('event_title')} placeholder="e.g. Inter-college Hackathon" /></Field>
-            <Field label="Event type" htmlFor={`${id}-ty`}><Input id={`${id}-ty`} value={f.event_type} onChange={set('event_type')} placeholder="e.g. Hackathon, Symposium, Workshop" /></Field>
+            <Field label="Subject" htmlFor={`${id}-t`}><Input id={`${id}-t`} value={f.event_title} onChange={set('event_title')} placeholder="e.g. Inter-college Hackathon" /></Field>
             <Field label="Organisation / venue" htmlFor={`${id}-v`}><Input id={`${id}-v`} value={f.venue} onChange={set('venue')} placeholder="e.g. NIT Trichy" /></Field>
           </div>
         </SectionCard>
@@ -253,7 +252,7 @@ function EventCard({ od }: { od: OdRequest }) {
         <p className="min-w-0 text-title font-bold">{od.event_title}</p>
         <StatusPill status={od.status} />
       </div>
-      <p className="mt-3 text-small font-medium text-muted-foreground">{od.event_type} · {od.venue}</p>
+      <p className="mt-3 text-small font-medium text-muted-foreground">{[od.event_type, od.venue].filter(Boolean).join(' · ')}</p>
       <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-3">
         <span className="text-body font-bold tabular-nums">{fmtRange(od.from_date, od.to_date)}</span>
         <ProofLink url={od.proof_url} />
@@ -384,8 +383,8 @@ function ReviewRequest({ od, onChanged }: { od: OdRequest; onChanged: () => void
       )}
       <SectionCard title="OD details" action={<StatusPill status={od.status} />}>
         <dl>
-          <DetailRow label="Event" value={od.event_title} />
-          <DetailRow label="Type" value={od.event_type} />
+          <DetailRow label="Subject" value={od.event_title} />
+          {od.event_type && <DetailRow label="Type" value={od.event_type} />}
           <DetailRow label="Venue" value={od.venue} />
           <DetailRow label="Duration" value={fmtRange(od.from_date, od.to_date)} />
           <DetailRow label="Time" value={periodsText(od, last)} />
