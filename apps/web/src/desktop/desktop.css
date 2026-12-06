@@ -1,0 +1,47 @@
+/* Desktop (>= 1024 px) theme, restored from the earlier web UI (commit 10bc261), which followed
+ * the TMM ERP app (D:\TMM\TMM): white surfaces, hairline borders, near-black ink as the one accent,
+ * colour only where it carries meaning (green present, red absent, amber warning). Font: Roboto.
+ * The values are scoped to .desktop, so the mobile screens keep their own theme. */
+@font-face {
+  font-family: 'Roboto';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/roboto-latin.woff2') format('woff2');
+}
+
+.desktop {
+  --radius: 0.65rem;
+  --background: #f6f6f6;
+  --foreground: #262626;
+  --card: #ffffff;
+  --primary: #1c1c1c;
+  --primary-foreground: #ffffff;
+  --muted: #f4f4f4;
+  --muted-foreground: #6b6b6b;
+  --accent: #f4f4f4;
+  --border: #ececec;
+  --input: #e9edf4;
+  --ring: #1c1c1c;
+  --destructive: #e82646;
+  --success: #16a34a;
+  --success-soft: #ecfdf3;
+  --warning: #eab300;
+  --warning-soft: #fef8ea;
+  --nav-active: #eeeeee;
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --font-sans: Roboto, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family: var(--font-sans);
+  color: var(--foreground);
+}
+
+.desktop .canvas,
+.desktop.canvas {
+  background-color: var(--background);
+  background-image:
+    linear-gradient(to right, rgba(17, 17, 17, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(17, 17, 17, 0.035) 1px, transparent 1px);
+  background-size: 44px 44px;
+}

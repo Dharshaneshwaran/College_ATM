@@ -48,6 +48,12 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
   --color-primary: var(--primary);
+  /* Names used only by the desktop layout (values set in desktop/desktop.css). */
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-input: var(--input);
+  --color-destructive: var(--destructive);
+  --color-nav-active: var(--nav-active);
   --color-primary-hover: var(--primary-hover);
   --color-primary-soft: var(--primary-soft);
   --color-primary-tint: var(--primary-tint);
