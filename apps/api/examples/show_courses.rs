@@ -20,9 +20,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         );
     }
     let total: i64 = rows.iter().map(|r| r.3 as i64).sum();
-    let (slots,): (i64,) = sqlx::query_as("SELECT count(*) FROM timetable_slots WHERE class_id = 1")
-        .fetch_one(&pool)
-        .await?;
+    let (slots,): (i64,) =
+        sqlx::query_as("SELECT count(*) FROM timetable_slots WHERE class_id = 1")
+            .fetch_one(&pool)
+            .await?;
     println!("total hours {total}, timetable slots {slots}");
     Ok(())
 }

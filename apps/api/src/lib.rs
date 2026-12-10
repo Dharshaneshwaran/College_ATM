@@ -38,12 +38,18 @@ pub fn app(state: AppState) -> Router {
         .route("/me", get(auth::me))
         .route("/me/attendance", get(attendance::my_attendance))
         .route("/staff", get(attendance::staff))
-        .route("/students/{id}/attendance", get(attendance::student_attendance))
+        .route(
+            "/students/{id}/attendance",
+            get(attendance::student_attendance),
+        )
         .route("/classes", get(attendance::list_classes))
         .route("/classes/{id}/timetable", get(attendance::timetable))
         .route("/classes/{id}/students", get(attendance::class_students))
         .route("/classes/{id}/courses", get(attendance::courses))
-        .route("/attendance", post(attendance::mark).get(attendance::day_records))
+        .route(
+            "/attendance",
+            post(attendance::mark).get(attendance::day_records),
+        )
         .route("/od", get(od::list).post(od::create))
         .route("/od/{id}", get(od::get))
         .route("/od/{id}/cancel", post(od::cancel))
@@ -71,12 +77,23 @@ mod tests {
         let pool = PgPoolOptions::new()
             .connect_lazy("postgres://unused@localhost/unused")
             .unwrap();
-        app(AppState { pool, mailer: None, sessions: Default::default(), limits: Default::default() })
+        app(AppState {
+            pool,
+            mailer: None,
+            sessions: Default::default(),
+            limits: Default::default(),
+        })
     }
 
     async fn status(method: &str, path: &str) -> StatusCode {
         test_app()
-            .oneshot(Request::builder().method(method).uri(path).body(Body::empty()).unwrap())
+            .oneshot(
+                Request::builder()
+                    .method(method)
+                    .uri(path)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
             .await
             .unwrap()
             .status()

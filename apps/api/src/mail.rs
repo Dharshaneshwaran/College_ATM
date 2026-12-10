@@ -16,14 +16,29 @@ pub struct Mailer {
 impl Mailer {
     /// Reads BREVO_API_KEY, BREVO_SENDER_EMAIL and BREVO_SENDER_NAME. None if the key or sender is missing.
     pub fn from_env() -> Option<Mailer> {
-        let api_key = std::env::var("BREVO_API_KEY").ok().filter(|v| !v.is_empty())?;
-        let sender_email = std::env::var("BREVO_SENDER_EMAIL").ok().filter(|v| !v.is_empty())?;
+        let api_key = std::env::var("BREVO_API_KEY")
+            .ok()
+            .filter(|v| !v.is_empty())?;
+        let sender_email = std::env::var("BREVO_SENDER_EMAIL")
+            .ok()
+            .filter(|v| !v.is_empty())?;
         let sender_name =
             std::env::var("BREVO_SENDER_NAME").unwrap_or_else(|_| "Ruroxz Services".to_string());
-        Some(Mailer { client: reqwest::Client::new(), api_key, sender_email, sender_name })
+        Some(Mailer {
+            client: reqwest::Client::new(),
+            api_key,
+            sender_email,
+            sender_name,
+        })
     }
 
-    pub async fn send(&self, to: &str, subject: &str, html: &str, text: &str) -> Result<String, String> {
+    pub async fn send(
+        &self,
+        to: &str,
+        subject: &str,
+        html: &str,
+        text: &str,
+    ) -> Result<String, String> {
         let body = json!({
             "sender": { "email": self.sender_email, "name": self.sender_name },
             "to": [{ "email": to }],

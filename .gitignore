@@ -21,3 +21,7 @@ Thumbs.db
 
 # Personal data (student lists). Never commit.
 /private/
+
+# Built binaries copied to the root (Render build step)
+/attendance-api
+/attendance-api.exe

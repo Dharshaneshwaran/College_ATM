@@ -1,0 +1,39 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Sign in as a mentor
+        2. Open Mark attendance
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: role
+    attributes:
+      label: Role
+      options: [Student, Mentor, HOD, Not signed in]
+  - type: dropdown
+    id: layout
+    attributes:
+      label: Layout
+      options: [Phone, Desktop, Both]
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      placeholder: e.g. Chrome on Android 15
+  - type: markdown
+    attributes:
+      value: "Do not paste passwords, tokens or real student data. Security problems: see SECURITY.md instead."

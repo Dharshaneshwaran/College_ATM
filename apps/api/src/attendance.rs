@@ -107,7 +107,11 @@ pub async fn timetable(
     .bind(class_id)
     .fetch_all(&state.pool)
     .await?;
-    Ok(Json(Timetable { class_id, periods, slots }))
+    Ok(Json(Timetable {
+        class_id,
+        periods,
+        slots,
+    }))
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -158,7 +162,10 @@ async fn records_for(pool: &sqlx::PgPool, student_id: i64) -> Result<Vec<MyRecor
 }
 
 /// The signed-in user's own attendance marks, newest first (student screens).
-pub async fn my_attendance(user: AuthUser, State(state): State<AppState>) -> Result<Json<Vec<MyRecord>>, AppError> {
+pub async fn my_attendance(
+    user: AuthUser,
+    State(state): State<AppState>,
+) -> Result<Json<Vec<MyRecord>>, AppError> {
     Ok(Json(records_for(&state.pool, user.id).await?))
 }
 
@@ -180,7 +187,10 @@ pub struct StaffInfo {
 }
 
 /// Mentors and HODs, for the dashboards and the student's "My mentor & HOD" section (any signed-in user).
-pub async fn staff(_user: AuthUser, State(state): State<AppState>) -> Result<Json<Vec<StaffInfo>>, AppError> {
+pub async fn staff(
+    _user: AuthUser,
+    State(state): State<AppState>,
+) -> Result<Json<Vec<StaffInfo>>, AppError> {
     let rows = sqlx::query_as::<_, StaffInfo>(
         "SELECT id, full_name, email, role FROM users WHERE role IN ('mentor', 'hod') ORDER BY role, full_name",
     )
@@ -282,7 +292,11 @@ pub async fn mark(
     }
 
     let student_ids: Vec<i64> = req.records.iter().map(|e| e.student_id).collect();
-    let statuses: Vec<String> = req.records.iter().map(|e| e.status.as_str().to_string()).collect();
+    let statuses: Vec<String> = req
+        .records
+        .iter()
+        .map(|e| e.status.as_str().to_string())
+        .collect();
 
     let mut tx = state.pool.begin().await?;
     let (in_class,): (i64,) = sqlx::query_as(
@@ -316,7 +330,9 @@ pub async fn mark(
     .await?;
     tx.commit().await?;
 
-    Ok(Json(MarkResponse { saved: result.rows_affected() as usize }))
+    Ok(Json(MarkResponse {
+        saved: result.rows_affected() as usize,
+    }))
 }
 
 #[derive(Deserialize)]
@@ -368,13 +384,25 @@ mod tests {
     fn rejects_empty_and_duplicate_entries() {
         assert!(validate_entries(&[]).is_err());
         let dup = [
-            MarkEntry { student_id: 1, status: Status::Present },
-            MarkEntry { student_id: 1, status: Status::Absent },
+            MarkEntry {
+                student_id: 1,
+                status: Status::Present,
+            },
+            MarkEntry {
+                student_id: 1,
+                status: Status::Absent,
+            },
         ];
         assert!(validate_entries(&dup).is_err());
         let ok = [
-            MarkEntry { student_id: 1, status: Status::Present },
-            MarkEntry { student_id: 2, status: Status::Od },
+            MarkEntry {
+                student_id: 1,
+                status: Status::Present,
+            },
+            MarkEntry {
+                student_id: 2,
+                status: Status::Od,
+            },
         ];
         assert!(validate_entries(&ok).is_ok());
     }

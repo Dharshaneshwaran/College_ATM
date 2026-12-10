@@ -1,4 +1,4 @@
-﻿// Live security tests against the running API (http://127.0.0.1:3000). Prints PASS/FAIL per check.
+// Live security tests against the running API (http://127.0.0.1:3000). Prints PASS/FAIL per check.
 // Uses only the test accounts (@test.invalid) and creates test OD requests with subject "SECTEST".
 const B = process.env.API ?? 'http://127.0.0.1:3000'
 const results = []
@@ -22,7 +22,7 @@ async function main() {
   const stu1 = await login('uistu1@test.invalid', 'TestPass123!')
   const stu2 = await login('uistu2@test.invalid', 'TestPass123!')
   const hod = await login('uihod@test.invalid', 'TestPass123!')
-  const mentor = await login('dharshaneshwaran@gmail.com', 'TempPass123!')
+  const mentor = await login('uimentor@test.invalid', 'TestPass123!')
   if (!stu1 || !stu2 || !hod || !mentor) throw new Error('could not log in the test accounts')
 
   if (run('auth')) {

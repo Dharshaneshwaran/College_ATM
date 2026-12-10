@@ -142,13 +142,17 @@ pub fn validate_new(r: &NewOd) -> Result<(), AppError> {
         return Err(bad("the to date is before the from date"));
     }
     if (r.to_date - r.from_date).num_days() >= MAX_DAYS {
-        return Err(bad(format!("one request can cover at most {MAX_DAYS} days")));
+        return Err(bad(format!(
+            "one request can cover at most {MAX_DAYS} days"
+        )));
     }
     if r.period_from < 1 || r.period_to < r.period_from {
         return Err(bad("invalid period range"));
     }
     if !is_drive_link(&r.proof_url) {
-        return Err(bad("proof must be a Google Drive link (https://drive.google.com/...)"));
+        return Err(bad(
+            "proof must be a Google Drive link (https://drive.google.com/...)",
+        ));
     }
     Ok(())
 }
@@ -191,7 +195,9 @@ pub async fn create(
     .bind(r.proof_url.trim())
     .fetch_one(&state.pool)
     .await?;
-    let od = load(&state.pool, id).await?.ok_or_else(|| AppError::Internal("od vanished".into()))?;
+    let od = load(&state.pool, id)
+        .await?
+        .ok_or_else(|| AppError::Internal("od vanished".into()))?;
     Ok(Json(od))
 }
 
@@ -217,17 +223,24 @@ pub async fn list(
     let mut rows: Vec<OdView> = rows.into_iter().map(OdView::finish).collect();
     // Attach approvals in one query (dashboards count mentor / HOD decisions).
     let ids: Vec<i64> = rows.iter().map(|r| r.id).collect();
-    let approvals: Vec<(i64, String, String, String, Option<String>, DateTime<Utc>)> = sqlx::query_as(
-        "SELECT a.request_id, a.level, u.full_name, a.decision, a.remarks, a.decided_at
+    let approvals: Vec<(i64, String, String, String, Option<String>, DateTime<Utc>)> =
+        sqlx::query_as(
+            "SELECT a.request_id, a.level, u.full_name, a.decision, a.remarks, a.decided_at
          FROM od_approvals a JOIN users u ON u.id = a.approver_id
          WHERE a.request_id = ANY($1) ORDER BY a.decided_at",
-    )
-    .bind(&ids)
-    .fetch_all(&state.pool)
-    .await?;
+        )
+        .bind(&ids)
+        .fetch_all(&state.pool)
+        .await?;
     for (request_id, level, approver_name, decision, remarks, decided_at) in approvals {
         if let Some(r) = rows.iter_mut().find(|r| r.id == request_id) {
-            r.approvals.push(Approval { level, approver_name, decision, remarks, decided_at });
+            r.approvals.push(Approval {
+                level,
+                approver_name,
+                decision,
+                remarks,
+                decided_at,
+            });
         }
     }
     Ok(Json(rows))
@@ -265,7 +278,9 @@ pub async fn cancel(
     if done == 0 {
         return Err(bad("this request cannot be cancelled"));
     }
-    let od = load(&state.pool, id).await?.ok_or_else(|| AppError::Internal("od vanished".into()))?;
+    let od = load(&state.pool, id)
+        .await?
+        .ok_or_else(|| AppError::Internal("od vanished".into()))?;
     Ok(Json(od))
 }
 
@@ -284,8 +299,12 @@ pub fn next_status(role: Role, current: &str, d: Decision) -> Result<&'static st
         (Role::Hod, "mentor_approved", Decision::Approve) => Ok("approved"),
         (Role::Hod, "mentor_approved", Decision::Reject) => Ok("rejected"),
         (Role::Student, _, _) => Err(AppError::Forbidden),
-        (Role::Mentor, _, _) => Err(bad("a mentor can only decide requests waiting for the mentor")),
-        (Role::Hod, _, _) => Err(bad("the HOD can only decide requests the mentor has approved")),
+        (Role::Mentor, _, _) => Err(bad(
+            "a mentor can only decide requests waiting for the mentor",
+        )),
+        (Role::Hod, _, _) => Err(bad(
+            "the HOD can only decide requests the mentor has approved",
+        )),
     }
 }
 
@@ -325,15 +344,19 @@ pub async fn decide(
     Path(id): Path<i64>,
     Json(req): Json<DecisionRequest>,
 ) -> Result<Json<DecisionResponse>, AppError> {
-    let remarks = req.remarks.map(|r| r.trim().to_string()).filter(|r| !r.is_empty());
+    let remarks = req
+        .remarks
+        .map(|r| r.trim().to_string())
+        .filter(|r| !r.is_empty());
     if remarks.as_ref().is_some_and(|r| r.chars().count() > 1000) {
         return Err(bad("remarks are too long (max 1000 characters)"));
     }
     let mut tx = state.pool.begin().await?;
-    let current: Option<(String,)> = sqlx::query_as("SELECT status FROM od_requests WHERE id = $1 FOR UPDATE")
-        .bind(id)
-        .fetch_optional(&mut *tx)
-        .await?;
+    let current: Option<(String,)> =
+        sqlx::query_as("SELECT status FROM od_requests WHERE id = $1 FOR UPDATE")
+            .bind(id)
+            .fetch_optional(&mut *tx)
+            .await?;
     let (current,) = current.ok_or_else(|| AppError::NotFound("OD request not found".into()))?;
     let next = next_status(user.role, &current, req.decision)?;
 
@@ -357,15 +380,30 @@ pub async fn decide(
     .await?;
     let mut marked = 0;
     if next == "approved" {
-        marked = sqlx::query(MARK_OD_SQL).bind(id).bind(user.id).execute(&mut *tx).await?.rows_affected();
+        marked = sqlx::query(MARK_OD_SQL)
+            .bind(id)
+            .bind(user.id)
+            .execute(&mut *tx)
+            .await?
+            .rows_affected();
     }
     tx.commit().await?;
 
-    let request = load(&state.pool, id).await?.ok_or_else(|| AppError::Internal("od vanished".into()))?;
+    let request = load(&state.pool, id)
+        .await?
+        .ok_or_else(|| AppError::Internal("od vanished".into()))?;
     // Owner, 2026-12-06: once approved, send a mail. Sent to the student after the HOD's final
     // approval. A failed email is logged and reported, but does not undo the approval.
-    let mail_sent = if next == "approved" { send_approval_mail(&state, &request, marked).await } else { false };
-    Ok(Json(DecisionResponse { request, periods_marked_od: marked, mail_sent }))
+    let mail_sent = if next == "approved" {
+        send_approval_mail(&state, &request, marked).await
+    } else {
+        false
+    };
+    Ok(Json(DecisionResponse {
+        request,
+        periods_marked_od: marked,
+        mail_sent,
+    }))
 }
 
 /// "2026-09-24" -> "24 Sep 2026"
@@ -383,21 +421,31 @@ async fn send_approval_mail(state: &AppState, r: &OdView, marked: u64) -> bool {
     } else {
         format!("{} to {}", long_date(r.from_date), long_date(r.to_date))
     };
-    let by = |level: &str| r.approvals.iter().find(|a| a.level == level && a.decision == "approved");
-    let mail = crate::templates::od_approved(&crate::templates::Brand::from_env(), &crate::templates::OdApproved {
-        request_id: r.id,
-        student_name: &r.student_name,
-        request_code: &r.request_code,
-        subject: &r.event_title,
-        venue: &r.venue,
-        dates,
-        periods: format!("Period {} to {} (each day)", r.period_from, r.period_to),
-        mentor: by("mentor").map(|a| a.approver_name.as_str()),
-        hod: by("hod").map(|a| a.approver_name.as_str()),
-        hod_remarks: by("hod").and_then(|a| a.remarks.as_deref()),
-        periods_marked: marked,
-    });
-    match mailer.send(&r.student_email, &mail.subject, &mail.html, &mail.text).await {
+    let by = |level: &str| {
+        r.approvals
+            .iter()
+            .find(|a| a.level == level && a.decision == "approved")
+    };
+    let mail = crate::templates::od_approved(
+        &crate::templates::Brand::from_env(),
+        &crate::templates::OdApproved {
+            request_id: r.id,
+            student_name: &r.student_name,
+            request_code: &r.request_code,
+            subject: &r.event_title,
+            venue: &r.venue,
+            dates,
+            periods: format!("Period {} to {} (each day)", r.period_from, r.period_to),
+            mentor: by("mentor").map(|a| a.approver_name.as_str()),
+            hod: by("hod").map(|a| a.approver_name.as_str()),
+            hod_remarks: by("hod").and_then(|a| a.remarks.as_deref()),
+            periods_marked: marked,
+        },
+    );
+    match mailer
+        .send(&r.student_email, &mail.subject, &mail.html, &mail.text)
+        .await
+    {
         Ok(_) => true,
         Err(err) => {
             eprintln!("approval mail to student {} failed: {err}", r.student_id);
@@ -405,7 +453,6 @@ async fn send_approval_mail(state: &AppState, r: &OdView, marked: u64) -> bool {
         }
     }
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -422,9 +469,18 @@ mod tests {
 
     #[test]
     fn route_is_student_mentor_hod() {
-        assert_eq!(next_status(Role::Mentor, "submitted", Decision::Approve).unwrap(), "mentor_approved");
-        assert_eq!(next_status(Role::Hod, "mentor_approved", Decision::Approve).unwrap(), "approved");
-        assert_eq!(next_status(Role::Mentor, "submitted", Decision::Reject).unwrap(), "rejected");
+        assert_eq!(
+            next_status(Role::Mentor, "submitted", Decision::Approve).unwrap(),
+            "mentor_approved"
+        );
+        assert_eq!(
+            next_status(Role::Hod, "mentor_approved", Decision::Approve).unwrap(),
+            "approved"
+        );
+        assert_eq!(
+            next_status(Role::Mentor, "submitted", Decision::Reject).unwrap(),
+            "rejected"
+        );
         assert!(next_status(Role::Hod, "submitted", Decision::Approve).is_err());
         assert!(next_status(Role::Mentor, "mentor_approved", Decision::Approve).is_err());
         assert!(next_status(Role::Student, "submitted", Decision::Approve).is_err());
@@ -448,10 +504,41 @@ mod tests {
     #[test]
     fn validates_new_request() {
         assert!(validate_new(&sample()).is_ok());
-        assert!(validate_new(&NewOd { venue: "  ".into(), ..sample() }).is_err());
-        assert!(validate_new(&NewOd { to_date: NaiveDate::from_ymd_opt(2026, 9, 20).unwrap(), ..sample() }).is_err());
-        assert!(validate_new(&NewOd { to_date: NaiveDate::from_ymd_opt(2026, 11, 1).unwrap(), ..sample() }).is_err());
-        assert!(validate_new(&NewOd { period_from: 5, period_to: 3, ..sample() }).is_err());
-        assert!(validate_new(&NewOd { proof_url: "https://example.com/p.pdf".into(), ..sample() }).is_err());
+        assert!(
+            validate_new(&NewOd {
+                venue: "  ".into(),
+                ..sample()
+            })
+            .is_err()
+        );
+        assert!(
+            validate_new(&NewOd {
+                to_date: NaiveDate::from_ymd_opt(2026, 9, 20).unwrap(),
+                ..sample()
+            })
+            .is_err()
+        );
+        assert!(
+            validate_new(&NewOd {
+                to_date: NaiveDate::from_ymd_opt(2026, 11, 1).unwrap(),
+                ..sample()
+            })
+            .is_err()
+        );
+        assert!(
+            validate_new(&NewOd {
+                period_from: 5,
+                period_to: 3,
+                ..sample()
+            })
+            .is_err()
+        );
+        assert!(
+            validate_new(&NewOd {
+                proof_url: "https://example.com/p.pdf".into(),
+                ..sample()
+            })
+            .is_err()
+        );
     }
 }

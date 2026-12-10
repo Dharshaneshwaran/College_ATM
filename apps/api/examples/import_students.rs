@@ -11,7 +11,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let _ = dotenvy::from_filename(".env.local").or_else(|_| dotenvy::dotenv());
     let args: Vec<String> = std::env::args().skip(1).collect();
     let [path, class_id, domain] = args.as_slice() else {
-        return Err("usage: import_students <file.tsv> <class_id> <email domain, e.g. snsct.org>".into());
+        return Err(
+            "usage: import_students <file.tsv> <class_id> <email domain, e.g. college.edu>".into(),
+        );
     };
     let class_id: i64 = class_id.parse()?;
     let suffix = format!("@{}", domain.trim().to_lowercase());
@@ -35,8 +37,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         if name.is_empty() || name.chars().count() > 200 {
             errors.push(format!("line {}: bad name", i + 1));
         }
-        if !email.ends_with(&suffix) || email.len() <= suffix.len() || email.contains(char::is_whitespace) {
-            errors.push(format!("line {}: email {email:?} is not a {suffix} address", i + 1));
+        if !email.ends_with(&suffix)
+            || email.len() <= suffix.len()
+            || email.contains(char::is_whitespace)
+        {
+            errors.push(format!(
+                "line {}: email {email:?} is not a {suffix} address",
+                i + 1
+            ));
         }
         if !seen.insert(email.clone()) {
             errors.push(format!("line {}: duplicate email {email}", i + 1));
@@ -44,11 +52,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         rows.push((name, email));
     }
     if !errors.is_empty() {
-        return Err(format!("nothing imported, {} problem(s):\n{}", errors.len(), errors.join("\n")).into());
+        return Err(format!(
+            "nothing imported, {} problem(s):\n{}",
+            errors.len(),
+            errors.join("\n")
+        )
+        .into());
     }
 
     let pool = PgPool::connect(&std::env::var("DATABASE_URL")?).await?;
-    let (class_ok,): (bool,) = sqlx::query_as("SELECT EXISTS (SELECT 1 FROM classes WHERE id = $1)").bind(class_id).fetch_one(&pool).await?;
+    let (class_ok,): (bool,) =
+        sqlx::query_as("SELECT EXISTS (SELECT 1 FROM classes WHERE id = $1)")
+            .bind(class_id)
+            .fetch_one(&pool)
+            .await?;
     if !class_ok {
         return Err(format!("class {class_id} does not exist").into());
     }
@@ -57,7 +74,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut tx = pool.begin().await?;
     let (mut added, mut skipped) = (0, Vec::new());
     for (name, email) in &rows {
-        let exists: Option<(i64,)> = sqlx::query_as("SELECT id FROM users WHERE lower(email) = $1").bind(email).fetch_optional(&mut *tx).await?;
+        let exists: Option<(i64,)> = sqlx::query_as("SELECT id FROM users WHERE lower(email) = $1")
+            .bind(email)
+            .fetch_optional(&mut *tx)
+            .await?;
         if exists.is_some() {
             skipped.push(email.clone());
             continue;
@@ -69,15 +89,26 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             .bind(name)
             .fetch_one(&mut *tx)
             .await?;
-        sqlx::query("INSERT INTO class_students (student_id, class_id) VALUES ($1, $2)").bind(id).bind(class_id).execute(&mut *tx).await?;
+        sqlx::query("INSERT INTO class_students (student_id, class_id) VALUES ($1, $2)")
+            .bind(id)
+            .bind(class_id)
+            .execute(&mut *tx)
+            .await?;
         added += 1;
     }
     tx.commit().await?;
-    println!("rows in file: {}, added: {added}, already existed: {}", rows.len(), skipped.len());
+    println!(
+        "rows in file: {}, added: {added}, already existed: {}",
+        rows.len(),
+        skipped.len()
+    );
     for e in skipped {
         println!("  skipped {e}");
     }
-    let (n,): (i64,) = sqlx::query_as("SELECT count(*) FROM class_students WHERE class_id = $1").bind(class_id).fetch_one(&pool).await?;
+    let (n,): (i64,) = sqlx::query_as("SELECT count(*) FROM class_students WHERE class_id = $1")
+        .bind(class_id)
+        .fetch_one(&pool)
+        .await?;
     println!("students now in class {class_id}: {n}");
     Ok(())
 }

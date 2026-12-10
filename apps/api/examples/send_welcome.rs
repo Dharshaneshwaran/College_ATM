@@ -20,10 +20,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             .fetch_optional(&pool)
             .await?;
     let (to, name, role) = user.ok_or("no account with that email")?;
-    let role = match role.as_str() { "hod" => "HOD", "mentor" => "Mentor", _ => "Student" };
+    let role = match role.as_str() {
+        "hod" => "HOD",
+        "mentor" => "Mentor",
+        _ => "Student",
+    };
     let mail = templates::welcome(&templates::Brand::from_env(), &name, &to, role, &password);
     let mailer = Mailer::from_env().ok_or("BREVO_API_KEY / BREVO_SENDER_EMAIL not set")?;
-    let res = mailer.send(&to, &mail.subject, &mail.html, &mail.text).await?;
+    let res = mailer
+        .send(&to, &mail.subject, &mail.html, &mail.text)
+        .await?;
     println!("sent to {to}: {res}");
     Ok(())
 }

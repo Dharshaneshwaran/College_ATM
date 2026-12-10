@@ -29,7 +29,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         eprintln!("warning: BREVO_API_KEY / BREVO_SENDER_EMAIL not set, forgot password will fail");
     }
 
-    let mut router = app(AppState { pool, mailer, sessions: Default::default(), limits: Default::default() });
+    let mut router = app(AppState {
+        pool,
+        mailer,
+        sessions: Default::default(),
+        limits: Default::default(),
+    });
     if let Some(cors) = cors_from_env()? {
         router = router.layer(cors);
     }
@@ -38,9 +43,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let addr = listen_addr();
     let listener = tokio::net::TcpListener::bind(&addr).await?;
     println!("attendance-api listening on http://{addr}");
-    axum::serve(listener, router.into_make_service_with_connect_info::<std::net::SocketAddr>())
-        .with_graceful_shutdown(shutdown_signal())
-        .await?;
+    axum::serve(
+        listener,
+        router.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+    )
+    .with_graceful_shutdown(shutdown_signal())
+    .await?;
     println!("attendance-api stopped");
     Ok(())
 }
@@ -60,7 +68,9 @@ fn listen_addr() -> String {
 /// CORS_ORIGINS: comma-separated web app origins allowed to call the API from a browser, e.g.
 /// "https://college-od.onrender.com". Not set = no CORS headers (same-origin only), as before.
 fn cors_from_env() -> Result<Option<CorsLayer>, Box<dyn std::error::Error>> {
-    let Ok(list) = std::env::var("CORS_ORIGINS") else { return Ok(None) };
+    let Ok(list) = std::env::var("CORS_ORIGINS") else {
+        return Ok(None);
+    };
     let origins = list
         .split(',')
         .map(str::trim)
@@ -75,7 +85,10 @@ fn cors_from_env() -> Result<Option<CorsLayer>, Box<dyn std::error::Error>> {
         CorsLayer::new()
             .allow_origin(AllowOrigin::list(origins))
             .allow_methods([Method::GET, Method::POST])
-            .allow_headers([HeaderName::from_static("authorization"), HeaderName::from_static("content-type")])
+            .allow_headers([
+                HeaderName::from_static("authorization"),
+                HeaderName::from_static("content-type"),
+            ])
             .max_age(Duration::from_secs(600)),
     ))
 }
@@ -85,7 +98,9 @@ fn cors_from_env() -> Result<Option<CorsLayer>, Box<dyn std::error::Error>> {
 /// Render's docs do not say whether a service calling its own public URL counts as inbound
 /// traffic; check after the first deploy (docs/runbooks/render.md).
 fn spawn_keep_alive() {
-    let Ok(base) = std::env::var("RENDER_EXTERNAL_URL") else { return };
+    let Ok(base) = std::env::var("RENDER_EXTERNAL_URL") else {
+        return;
+    };
     if std::env::var("KEEP_ALIVE").is_ok_and(|v| v == "0") || base.is_empty() {
         return;
     }
@@ -98,7 +113,10 @@ fn spawn_keep_alive() {
         .unwrap_or(KEEP_ALIVE_EVERY);
     println!("keep-alive: GET {url} every {} s", every.as_secs());
     tokio::spawn(async move {
-        let client = reqwest::Client::builder().timeout(Duration::from_secs(30)).build().expect("http client");
+        let client = reqwest::Client::builder()
+            .timeout(Duration::from_secs(30))
+            .build()
+            .expect("http client");
         let mut tick = tokio::time::interval(every);
         tick.tick().await; // the first tick fires at once; skip it, the service was just started
         loop {
@@ -120,7 +138,8 @@ async fn shutdown_signal() {
     };
     #[cfg(unix)]
     let term = async {
-        if let Ok(mut s) = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+        if let Ok(mut s) = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+        {
             s.recv().await;
         }
     };

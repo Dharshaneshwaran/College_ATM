@@ -106,4 +106,4 @@ Owner decisions used: email + password login; Mentor and HOD mark attendance for
 - Speed: each database round trip from this machine to Neon us-east-2 measured about 320 ms (TCP connect). The API now remembers a checked login for 60 s (logout and password reset clear it at once): repeated /me went from 677 ms to 1 ms. The web app loads /classes in parallel with the login check. Moving the database to Neon Singapore is the larger fix; Neon cannot change a project's region, so it needs a new project (neon.com/docs/introduction/regions).
 - Checks: cargo test 17 passed; web build and oxlint 0 warnings; desktop screenshots of timetable and mark attendance taken with headless Edge (HOD account).
 - Teacher-style mobile look (Figma "Apnaschool", TEACHER FLOW section 2:4278): owner postponed it.
-- Test accounts still in the database (all @test.invalid, plus a temporary mentor dharshaneshwaran@gmail.com): delete before real use.
+- Test accounts still in the database (all @test.invalid): delete before real use.

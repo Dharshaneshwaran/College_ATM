@@ -29,7 +29,11 @@ pub const FORGOT_REPLY: &str =
 
 pub fn new_code() -> String {
     let max = 10u32.pow(OTP_DIGITS);
-    format!("{:0width$}", rand::random_range(0..max), width = OTP_DIGITS as usize)
+    format!(
+        "{:0width$}",
+        rand::random_range(0..max),
+        width = OTP_DIGITS as usize
+    )
 }
 
 fn code_hash(user_id: i64, code: &str) -> Vec<u8> {
@@ -38,10 +42,12 @@ fn code_hash(user_id: i64, code: &str) -> Vec<u8> {
 
 /// Deletes every expired code. Returns how many were deleted.
 pub async fn delete_expired(pool: &PgPool) -> Result<u64, sqlx::Error> {
-    Ok(sqlx::query("DELETE FROM password_reset_otps WHERE expires_at <= now()")
-        .execute(pool)
-        .await?
-        .rows_affected())
+    Ok(
+        sqlx::query("DELETE FROM password_reset_otps WHERE expires_at <= now()")
+            .execute(pool)
+            .await?
+            .rows_affected(),
+    )
 }
 
 /// Background sweep so expired codes are removed even if nobody calls the API.
@@ -89,16 +95,21 @@ pub async fn forgot_password(
     ClientIp(ip): ClientIp,
     Json(req): Json<ForgotRequest>,
 ) -> Result<Json<Message>, AppError> {
-    let reply = || Json(Message { message: FORGOT_REPLY.to_string() });
+    let reply = || {
+        Json(Message {
+            message: FORGOT_REPLY.to_string(),
+        })
+    };
     // Each request can send an email: limit per client (security test: 12 in a row all sent).
-    state.limits.check_and_hit(&format!("forgot-ip:{ip}"), &FORGOT_PER_IP)?;
+    state
+        .limits
+        .check_and_hit(&format!("forgot-ip:{ip}"), &FORGOT_PER_IP)?;
     if req.email.len() > 254 {
         return Ok(reply());
     }
-    let mailer = state
-        .mailer
-        .clone()
-        .ok_or_else(|| AppError::Internal("BREVO_API_KEY / BREVO_SENDER_EMAIL not set".to_string()))?;
+    let mailer = state.mailer.clone().ok_or_else(|| {
+        AppError::Internal("BREVO_API_KEY / BREVO_SENDER_EMAIL not set".to_string())
+    })?;
     delete_expired(&state.pool).await?;
 
     let user: Option<(i64, String, String)> =
@@ -111,17 +122,26 @@ pub async fn forgot_password(
     };
 
     // A live code already exists: do not send another until it expires (at most one email per 30 s).
-    let live: Option<(i32,)> = sqlx::query_as("SELECT 1 FROM password_reset_otps WHERE user_id = $1")
-        .bind(user_id)
-        .fetch_optional(&state.pool)
-        .await?;
+    let live: Option<(i32,)> =
+        sqlx::query_as("SELECT 1 FROM password_reset_otps WHERE user_id = $1")
+            .bind(user_id)
+            .fetch_optional(&state.pool)
+            .await?;
     if live.is_some() {
         return Ok(reply());
     }
 
     let code = issue_code(&state.pool, user_id).await?;
-    let mail = crate::templates::reset_code(&crate::templates::Brand::from_env(), &name, &code, OTP_TTL_SECONDS);
-    if let Err(e) = mailer.send(&email, &mail.subject, &mail.html, &mail.text).await {
+    let mail = crate::templates::reset_code(
+        &crate::templates::Brand::from_env(),
+        &name,
+        &code,
+        OTP_TTL_SECONDS,
+    );
+    if let Err(e) = mailer
+        .send(&email, &mail.subject, &mail.html, &mail.text)
+        .await
+    {
         // Remove the unsent code so the user can ask again straight away.
         sqlx::query("DELETE FROM password_reset_otps WHERE user_id = $1")
             .bind(user_id)
@@ -131,7 +151,6 @@ pub async fn forgot_password(
     }
     Ok(reply())
 }
-
 
 #[derive(Deserialize)]
 pub struct ResetRequest {
@@ -146,10 +165,17 @@ pub async fn reset_password(
     Json(req): Json<ResetRequest>,
 ) -> Result<Json<Message>, AppError> {
     // Code guessing: limit per client and per email (security test: 12 guesses all accepted).
-    state.limits.check_and_hit(&format!("reset-ip:{ip}"), &RESET_PER_IP)?;
-    state.limits.check_and_hit(&format!("reset:{}", req.email.trim().to_lowercase()), &RESET_PER_EMAIL)?;
+    state
+        .limits
+        .check_and_hit(&format!("reset-ip:{ip}"), &RESET_PER_IP)?;
+    state.limits.check_and_hit(
+        &format!("reset:{}", req.email.trim().to_lowercase()),
+        &RESET_PER_EMAIL,
+    )?;
     if req.new_password.len() > MAX_PASSWORD_LEN {
-        return Err(AppError::BadRequest(format!("password must be at most {MAX_PASSWORD_LEN} characters")));
+        return Err(AppError::BadRequest(format!(
+            "password must be at most {MAX_PASSWORD_LEN} characters"
+        )));
     }
     if req.new_password.chars().count() < MIN_PASSWORD_LEN {
         return Err(AppError::BadRequest(format!(
@@ -159,10 +185,11 @@ pub async fn reset_password(
     let invalid = || AppError::BadRequest("the code is wrong or has expired".to_string());
     delete_expired(&state.pool).await?;
 
-    let user: Option<(i64,)> = sqlx::query_as("SELECT id FROM users WHERE lower(email) = lower($1)")
-        .bind(req.email.trim())
-        .fetch_optional(&state.pool)
-        .await?;
+    let user: Option<(i64,)> =
+        sqlx::query_as("SELECT id FROM users WHERE lower(email) = lower($1)")
+            .bind(req.email.trim())
+            .fetch_optional(&state.pool)
+            .await?;
     let (user_id,) = user.ok_or_else(invalid)?;
 
     let mut tx = state.pool.begin().await?;
@@ -183,10 +210,12 @@ pub async fn reset_password(
                 .execute(&mut *tx)
                 .await?;
         } else {
-            sqlx::query("UPDATE password_reset_otps SET attempts = attempts + 1 WHERE user_id = $1")
-                .bind(user_id)
-                .execute(&mut *tx)
-                .await?;
+            sqlx::query(
+                "UPDATE password_reset_otps SET attempts = attempts + 1 WHERE user_id = $1",
+            )
+            .bind(user_id)
+            .execute(&mut *tx)
+            .await?;
         }
         tx.commit().await?;
         return Err(invalid());
@@ -212,7 +241,9 @@ pub async fn reset_password(
         .await?;
     tx.commit().await?;
     state.sessions.remove_user(user_id);
-    Ok(Json(Message { message: "Password changed. Sign in with the new password.".to_string() }))
+    Ok(Json(Message {
+        message: "Password changed. Sign in with the new password.".to_string(),
+    }))
 }
 
 #[cfg(test)]
@@ -234,5 +265,4 @@ mod tests {
         assert_ne!(code_hash(1, "123456"), code_hash(1, "123457"));
         assert_eq!(code_hash(1, "123456"), code_hash(1, "123456"));
     }
-
 }

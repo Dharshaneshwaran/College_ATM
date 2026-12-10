@@ -131,8 +131,14 @@ impl FromRequestParts<AppState> for AuthUser {
         .fetch_optional(&state.pool)
         .await?;
         let (id, email, role, full_name) = row.ok_or(AppError::Unauthorized)?;
-        let role = Role::parse(&role).ok_or_else(|| AppError::Internal(format!("bad role {role}")))?;
-        let user = AuthUser { id, email, role, full_name };
+        let role =
+            Role::parse(&role).ok_or_else(|| AppError::Internal(format!("bad role {role}")))?;
+        let user = AuthUser {
+            id,
+            email,
+            role,
+            full_name,
+        };
         state.sessions.put(hash, user.clone());
         Ok(user)
     }
@@ -205,7 +211,9 @@ pub async fn login(
     // Every attempt for an email counts, taken before the password check, so parallel guesses
     // cannot slip past the limit.
     let email_key = format!("login:{}", req.email.trim().to_lowercase());
-    state.limits.check_and_hit(&format!("login-ip:{ip}"), &LOGIN_PER_IP)?;
+    state
+        .limits
+        .check_and_hit(&format!("login-ip:{ip}"), &LOGIN_PER_IP)?;
     state.limits.check_and_hit(&email_key, &LOGIN_PER_EMAIL)?;
 
     let row: Option<(i64, String, String, String, String)> = sqlx::query_as(
@@ -244,7 +252,12 @@ pub async fn login(
     let role = Role::parse(&role).ok_or_else(|| AppError::Internal(format!("bad role {role}")))?;
     Ok(Json(LoginResponse {
         token,
-        user: AuthUser { id, email, role, full_name },
+        user: AuthUser {
+            id,
+            email,
+            role,
+            full_name,
+        },
     }))
 }
 
@@ -298,7 +311,12 @@ mod tests {
     #[test]
     fn session_cache_put_get_remove() {
         let cache = SessionCache::default();
-        let u = |id| AuthUser { id, email: format!("{id}@x"), role: Role::Student, full_name: "X".into() };
+        let u = |id| AuthUser {
+            id,
+            email: format!("{id}@x"),
+            role: Role::Student,
+            full_name: "X".into(),
+        };
         cache.put(vec![1], u(10));
         cache.put(vec![2], u(10));
         cache.put(vec![3], u(20));

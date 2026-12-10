@@ -30,8 +30,16 @@ pub struct Brand {
 
 impl Brand {
     pub fn from_env() -> Brand {
-        let get = |k: &str| std::env::var(k).ok().map(|v| v.trim().trim_end_matches('/').to_string()).filter(|v| v.starts_with("https://") || v.starts_with("http://"));
-        Brand { app_url: get("APP_URL"), logo_url: get("EMAIL_LOGO_URL") }
+        let get = |k: &str| {
+            std::env::var(k)
+                .ok()
+                .map(|v| v.trim().trim_end_matches('/').to_string())
+                .filter(|v| v.starts_with("https://") || v.starts_with("http://"))
+        };
+        Brand {
+            app_url: get("APP_URL"),
+            logo_url: get("EMAIL_LOGO_URL"),
+        }
     }
     fn link(&self, path: &str) -> Option<String> {
         self.app_url.as_ref().map(|u| format!("{u}{path}"))
@@ -39,7 +47,11 @@ impl Brand {
 }
 
 pub fn escape(s: &str) -> String {
-    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&#39;")
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
 }
 
 /// Centred details table: grey rows, label left (regular), value right (bold).
@@ -68,7 +80,11 @@ fn details_text(rows: &[(&str, String)]) -> String {
 
 /// A centred 312 px button. Filled = primary, otherwise outlined.
 fn button(label: &str, href: &str, filled: bool) -> String {
-    let (bg, fg, border) = if filled { (BLUE, "#ffffff", BLUE) } else { ("#ffffff", BLUE, BLUE) };
+    let (bg, fg, border) = if filled {
+        (BLUE, "#ffffff", BLUE)
+    } else {
+        ("#ffffff", BLUE, BLUE)
+    };
     format!(
         r#"<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:0 auto 14px"><tr><td align="center" style="border-radius:6px;background:{bg};border:1px solid {border}"><a href="{href}" style="display:inline-block;width:280px;padding:13px 16px;font-size:16px;font-weight:700;color:{fg};text-decoration:none;text-align:center;border-radius:6px">{label}</a></td></tr></table>"#,
         href = escape(href),
@@ -79,8 +95,13 @@ fn button(label: &str, href: &str, filled: bool) -> String {
 /// Banner (solid app blue, logo badge top right, title) and the outer frame.
 fn layout(brand: &Brand, title: &str, preheader: &str, body: &str) -> String {
     let badge = match &brand.logo_url {
-        Some(url) => format!(r#"<img src="{}" alt="Ruroxz Services" height="40" style="display:block;height:40px;width:auto;border:0">"#, escape(url)),
-        None => format!(r#"<span style="font-size:15px;font-weight:700;color:{BLUE}">Ruroxz Services</span>"#),
+        Some(url) => format!(
+            r#"<img src="{}" alt="Ruroxz Services" height="40" style="display:block;height:40px;width:auto;border:0">"#,
+            escape(url)
+        ),
+        None => format!(
+            r#"<span style="font-size:15px;font-weight:700;color:{BLUE}">Ruroxz Services</span>"#
+        ),
     };
     format!(
         r#"<!doctype html>
@@ -111,7 +132,9 @@ fn layout(brand: &Brand, title: &str, preheader: &str, body: &str) -> String {
 }
 
 fn para(html: &str) -> String {
-    format!(r#"<p style="margin:0 0 18px;font-size:16px;line-height:24px;color:{MUTED}">{html}</p>"#)
+    format!(
+        r#"<p style="margin:0 0 18px;font-size:16px;line-height:24px;color:{MUTED}">{html}</p>"#
+    )
 }
 
 fn strong(s: &str) -> String {
@@ -121,8 +144,17 @@ fn strong(s: &str) -> String {
 /// Password reset code (forgot password). `ttl_seconds` is the code lifetime.
 pub fn reset_code(brand: &Brand, name: &str, code: &str, ttl_seconds: i32) -> Email {
     let subject = format!("{code} is your password reset code");
-    let rows = [("Valid for", format!("{ttl_seconds} seconds")), ("Next step", "Enter the code, then choose a new password".to_string())];
-    let mut body = para(&format!("Hi {}, here is your code to reset your password.", strong(name)));
+    let rows = [
+        ("Valid for", format!("{ttl_seconds} seconds")),
+        (
+            "Next step",
+            "Enter the code, then choose a new password".to_string(),
+        ),
+    ];
+    let mut body = para(&format!(
+        "Hi {}, here is your code to reset your password.",
+        strong(name)
+    ));
     body += &format!(
         r#"<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:0 auto 22px"><tr><td style="border:1px solid #e3e3e3;background:#f6f6f6;border-radius:6px;padding:14px 26px;font-size:32px;line-height:38px;font-weight:700;letter-spacing:10px;color:#111111;font-family:'Courier New',Courier,monospace">{}</td></tr></table>"#,
         escape(code)
@@ -136,9 +168,21 @@ pub fn reset_code(brand: &Brand, name: &str, code: &str, ttl_seconds: i32) -> Em
     let text = format!(
         "Password reset\n\nHi {name}, here is your code to reset your password.\n\n    {code}\n\n{rows}{link}\nDid not ask for this? Ignore this email. Your password stays the same.\n\nNeed help? Email {SUPPORT_EMAIL}\n",
         rows = details_text(&rows),
-        link = brand.link("/forgot-password").map(|l| format!("\nReset page: {l}\n")).unwrap_or_default()
+        link = brand
+            .link("/forgot-password")
+            .map(|l| format!("\nReset page: {l}\n"))
+            .unwrap_or_default()
     );
-    Email { subject, html: layout(brand, "Password reset", &format!("Your code is {code}. It is valid for {ttl_seconds} seconds."), &body), text }
+    Email {
+        subject,
+        html: layout(
+            brand,
+            "Password reset",
+            &format!("Your code is {code}. It is valid for {ttl_seconds} seconds."),
+            &body,
+        ),
+        text,
+    }
 }
 
 /// Welcome / onboarding: how to sign in. The temporary password is included because the owner
@@ -150,7 +194,11 @@ pub fn welcome(brand: &Brand, name: &str, email: &str, role: &str, temp_password
         ("Temporary password", temp_password.to_string()),
         ("Role", role.to_string()),
     ];
-    let mut body = para(&format!("Hi {}, your account for the college {} app is ready.", strong(name), strong("OD & Attendance")));
+    let mut body = para(&format!(
+        "Hi {}, your account for the college {} app is ready.",
+        strong(name),
+        strong("OD & Attendance")
+    ));
     body += &para("Use these details to sign in:");
     body += &details_html(&rows);
     body += r#"<div style="height:22px"></div>"#;
@@ -164,9 +212,21 @@ pub fn welcome(brand: &Brand, name: &str, email: &str, role: &str, temp_password
     let text = format!(
         "Your OD & Attendance account is ready\n\nHi {name}, your account for the college OD & Attendance app is ready.\n\n{rows}{link}\nAfter you sign in, change your password: Profile > Change password.\n\nNeed help? Email {SUPPORT_EMAIL}\n",
         rows = details_text(&rows),
-        link = brand.link("/login").map(|l| format!("\nSign in: {l}\n")).unwrap_or_default()
+        link = brand
+            .link("/login")
+            .map(|l| format!("\nSign in: {l}\n"))
+            .unwrap_or_default()
     );
-    Email { subject, html: layout(brand, "Welcome to OD & Attendance", "Your account is ready. Sign in with your college email.", &body), text }
+    Email {
+        subject,
+        html: layout(
+            brand,
+            "Welcome to OD & Attendance",
+            "Your account is ready. Sign in with your college email.",
+            &body,
+        ),
+        text,
+    }
 }
 
 pub struct OdApproved<'a> {
@@ -201,12 +261,22 @@ pub fn od_approved(brand: &Brand, d: &OdApproved) -> Email {
     if let Some(r) = d.hod_remarks {
         rows.push(("HOD remarks", r.to_string()));
     }
-    rows.push(("Attendance", format!("{} period(s) marked OD", d.periods_marked)));
-    let mut body = para(&format!("Hi {}, your OD request for {} has been approved by the HOD.", strong(d.student_name), strong(d.subject)));
+    rows.push((
+        "Attendance",
+        format!("{} period(s) marked OD", d.periods_marked),
+    ));
+    let mut body = para(&format!(
+        "Hi {}, your OD request for {} has been approved by the HOD.",
+        strong(d.student_name),
+        strong(d.subject)
+    ));
     body += &para("These periods now count as present in your attendance.");
     body += &details_html(&rows);
     body += r#"<div style="height:22px"></div>"#;
-    if let (Some(view), Some(att)) = (brand.link(&format!("/app/od/{}", d.request_id)), brand.link("/app/attendance")) {
+    if let (Some(view), Some(att)) = (
+        brand.link(&format!("/app/od/{}", d.request_id)),
+        brand.link("/app/attendance"),
+    ) {
         body += &button("View the request", &view, true);
         body += &button("See my attendance", &att, false);
     }
@@ -215,9 +285,21 @@ pub fn od_approved(brand: &Brand, d: &OdApproved) -> Email {
         name = d.student_name,
         subj = d.subject,
         rows = details_text(&rows),
-        link = brand.link(&format!("/app/od/{}", d.request_id)).map(|l| format!("\nView the request: {l}\n")).unwrap_or_default()
+        link = brand
+            .link(&format!("/app/od/{}", d.request_id))
+            .map(|l| format!("\nView the request: {l}\n"))
+            .unwrap_or_default()
     );
-    Email { subject, html: layout(brand, "OD request approved", &format!("{} on {} is approved.", d.subject, d.dates), &body), text }
+    Email {
+        subject,
+        html: layout(
+            brand,
+            "OD request approved",
+            &format!("{} on {} is approved.", d.subject, d.dates),
+            &body,
+        ),
+        text,
+    }
 }
 
 #[cfg(test)]
@@ -254,7 +336,10 @@ mod tests {
     fn buttons_only_with_app_url() {
         let none = od_approved(&Brand::default(), &sample());
         assert!(!none.html.contains("View the request"));
-        let b = Brand { app_url: Some("https://app.example.edu".into()), logo_url: None };
+        let b = Brand {
+            app_url: Some("https://app.example.edu".into()),
+            logo_url: None,
+        };
         let with = od_approved(&b, &sample());
         assert!(with.html.contains("https://app.example.edu/app/od/7"));
         assert!(with.html.contains("https://app.example.edu/app/attendance"));
@@ -264,8 +349,15 @@ mod tests {
     fn logo_badge_falls_back_to_name() {
         let e = reset_code(&Brand::default(), "A", "042917", 30);
         assert!(e.html.contains(">Ruroxz Services<"));
-        let b = Brand { app_url: None, logo_url: Some("https://cdn.example/logo.png".into()) };
-        assert!(reset_code(&b, "A", "042917", 30).html.contains(r#"src="https://cdn.example/logo.png""#));
+        let b = Brand {
+            app_url: None,
+            logo_url: Some("https://cdn.example/logo.png".into()),
+        };
+        assert!(
+            reset_code(&b, "A", "042917", 30)
+                .html
+                .contains(r#"src="https://cdn.example/logo.png""#)
+        );
     }
 
     #[test]

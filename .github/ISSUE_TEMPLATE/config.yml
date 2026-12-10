@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security problem
+    url: https://github.com/Dharshaneshwaran/College_ATM/blob/main/SECURITY.md
+    about: Report privately, not in a public issue.
+  - name: Email support
+    url: mailto:supportrepo@ruroxz.in
+    about: Questions about using the app.
